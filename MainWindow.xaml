@@ -128,9 +128,6 @@
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Card" Property="BorderBrush" Value="{StaticResource Accent}"/>
                             </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Card" Property="BorderBrush" Value="{StaticResource Accent}"/>
-                            </Trigger>
                             <DataTrigger Binding="{Binding FromArchive}" Value="True">
                                 <Setter TargetName="Rows" Property="Visibility" Value="Collapsed"/>
                                 <Setter TargetName="Details" Property="Visibility" Value="Visible"/>
