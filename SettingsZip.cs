@@ -97,7 +97,7 @@ record SettingsZip(int Format, GameCopy[] Games)
             GraphicsIni.Process(Transfer.Read(file.FullPath), copy.Graphics, importing: false);
             return copy;
         }
-        catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException)
+        catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or JsonException)
         {
             throw new TransferException($"Не удалось сохранить настройки {game.Name}.\n\n" +
                 $"SaveDrop не распознал файл «{Path.GetFileName(file.FullPath)}». " +

@@ -17,8 +17,7 @@
         <DataTemplate x:Key="GameCard">
             <CheckBox Margin="7,6" IsChecked="{Binding Selected, Mode=TwoWay}" IsEnabled="{Binding Available}"
                       Click="Selection_Click" AutomationProperties.Name="{Binding Game.Name}"
-                      AutomationProperties.HelpText="{Binding Status}" ToolTipService.ShowOnDisabled="True"
-                      ToolTip="{Binding Details}" ToolTipService.InitialShowDelay="650" ToolTipService.ShowDuration="25000">
+                      AutomationProperties.HelpText="{Binding Status}">
                 <CheckBox.Template>
                     <ControlTemplate TargetType="CheckBox">
                         <Border x:Name="Card" Background="{StaticResource Surface}" BorderBrush="{StaticResource Edge}"
@@ -295,7 +294,7 @@
                         <ItemsControl x:Name="ProfileChoices">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Button IsEnabled="{Binding Available}" ToolTip="{Binding Details}" Margin="0,3" Click="ChooseProfile_Click">
+                                    <Button IsEnabled="{Binding Available}" Margin="0,3" Click="ChooseProfile_Click">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="{Binding ProfileLabel}"/>
                                             <TextBlock Text="{Binding Modified, StringFormat='{}{0:dd.MM.yyyy  HH:mm}'}" Margin="20,0,0,0"

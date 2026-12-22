@@ -109,9 +109,22 @@ public partial class MainWindow : Window
         else
         {
             var names = copy.Options.Keys.Concat(copy.Graphics.Keys).ToArray();
-            preview = string.Join(" · ", local.Files.Where(f => f.Found &&
+            string Category(FileResult file) => file.Setting.Kind switch
+            {
+                "fortMouse" when !names.Any(k => k.StartsWith("fortMouse/key/", StringComparison.Ordinal)) => "Чувствительность мыши",
+                "csKeys" when names.Count(k => k.StartsWith("csKeys/", StringComparison.Ordinal)) == 1 =>
+                    copy.Options.GetValueOrDefault("csKeys/layout") == "full" ? "Стандартная раскладка" : "Без назначений",
+                _ => file.Setting.Label
+            };
+            preview = string.Join("\u00a0· ", local.Files.Where(f => (f.Found || f.CanCreateKeys) &&
                 names.Any(k => k.StartsWith(f.Setting.Kind + "/", StringComparison.Ordinal)))
-                .Select(f => f.Setting.Label).Distinct());
+                .Select(Category).Distinct());
+            if (copy.Id == "pubg")
+            {
+                var zoom = new[] { 2, 3, 4, 6, 8, 15 }.Where(n => copy.Options.ContainsKey(PubgScopes.Prefix + $"Scope{n}X"));
+                preview += zoom.Any() ? "\nЧувствительность " + string.Join(", ", zoom.Select(n => n + "×"))
+                    : "\nБез чувствительности отдельных прицелов";
+            }
         }
         return local with { Available = available, Preview = preview };
     }
@@ -404,7 +417,7 @@ public partial class MainWindow : Window
                 return;
             }
             box.SetCurrentValue(System.Windows.Controls.CheckBox.IsCheckedProperty, false);
-            ShowDialogPanel("Выберите профиль", $"{game.Game.Name} · сверху самые свежие настройки\nНаведите на профиль, чтобы увидеть путь на этом ПК");
+            ShowDialogPanel("Выберите профиль", $"{game.Game.Name} · сверху самые свежие настройки");
             DismissButton.Content = "Отмена";
             ProfileChoices.ItemsSource = game.Choices;
             ProfileList.Visibility = Visibility.Visible;

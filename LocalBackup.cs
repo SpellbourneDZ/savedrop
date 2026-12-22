@@ -71,7 +71,8 @@ record LocalBackup(string Folder, DateTime Created, GameResult[] Games, SavedFil
                     if (absent)
                     {
                         Transfer.CheckPath(original + ".absent");
-                        EmbarkSave.Check(game.Game.Embark && file == game.Keys && !File.Exists(original) && hash == null &&
+                        EmbarkSave.Check((game.Game.Embark && file == game.Keys || file.Setting.Kind == "csKeys") &&
+                                         !File.Exists(original) && hash == null &&
                                          new FileInfo(original + ".absent").Length == 0);
                     }
                     else

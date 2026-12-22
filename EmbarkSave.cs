@@ -47,7 +47,7 @@ static class EmbarkSave
             throw new InvalidDataException("Формат настроек не поддерживается или файл повреждён.");
     }
 
-    private static string ReadString(BinaryReader reader)
+    internal static string ReadString(BinaryReader reader)
     {
         int length = reader.ReadInt32();
         if (length == 0) return "";
@@ -74,7 +74,7 @@ static class EmbarkSave
         Check(ReadString(r) == className && r.ReadByte() == 0);
     }
 
-    private static void Tag(BinaryReader r, string name, string type, int children = 0)
+    internal static void Tag(BinaryReader r, string name, string type, int children = 0)
     {
         Check(ReadString(r) == name && ReadString(r) == type && r.ReadInt32() == children);
     }

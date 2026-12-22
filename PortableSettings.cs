@@ -9,6 +9,15 @@ sealed class PortableSettings(GameCopy copy, bool importing = false, bool keepGr
 {
     private static readonly Regex Number = new(@"\A(?:-?[0-9]{1,9}(?:\.[0-9]{1,20})?|true|false)\z", RegexOptions.IgnoreCase);
     private static readonly Regex Key = new(@"\A[A-Za-z][A-Za-z0-9_]{0,47}\z");
+    internal static readonly Regex UnrealButton = new(@"\A(?:
+        [A-Z]|F(?:[1-9]|1[0-9]|2[0-4])|None|Invalid|
+        (?:Left|Right|Middle)MouseButton|ThumbMouseButton2?|MouseScroll(?:Up|Down)|
+        (?:NumPad)?(?:Zero|One|Two|Three|Four|Five|Six|Seven|Eight|Nine)|
+        (?:Left|Right)(?:Shift|Control|Alt|Command)|Up|Down|Left|Right|BackSpace|Tab|Enter|Pause|
+        CapsLock|Escape|SpaceBar|PageUp|PageDown|End|Home|Insert|Delete|Multiply|Add|Subtract|
+        Decimal|Divide|NumLock|ScrollLock|Semicolon|Equals|Comma|Hyphen|Period|Slash|Tilde|
+        LeftBracket|Backslash|RightBracket|Apostrophe|Quote|Asterix|Ampersand|Caret|Dollar|
+        Exclamation|Colon|Accent|E_AccentAigu|E_AccentGrave|C_Cedille|Section)\z", RegexOptions.IgnorePatternWhitespace);
     private static readonly Regex Color = new(@"\A\((?:[RGBA]=\d{1,3},){3}[RGBA]=\d{1,3}\)\z");
     private static readonly Regex ApexButton = new(@"\A(?:[a-zA-Z0-9]|[.,/\\'\[\]=-]|\x60|SEMICOLON|F(?:[1-9]|1[0-9]|2[0-4])|KP_[A-Z0-9_]{1,14}|MOUSE[1-9]|MWHEELUP|MWHEELDOWN|[LR]?(?:SHIFT|ALT|CTRL|WIN)|TAB|SPACE|CAPSLOCK|ESCAPE|ENTER|INS|DEL|BACKSPACE|END|HOME|PGUP|PGDN|PAUSE|NUMLOCK|SCROLLLOCK|(?:UP|DOWN|LEFT|RIGHT)ARROW)\z");
     private static readonly Regex PubgButton = new(@"\A(?:Key=[A-Za-z0-9_]{1,48}(?:,b(?:Alt|Ctrl|Shift|Cmd)=True){0,4})?\z");
@@ -28,6 +37,10 @@ sealed class PortableSettings(GameCopy copy, bool importing = false, bool keepGr
     private int matches;
     public int Imported { get; private set; }
 
+    private static Dictionary<string, string> Fields(GameCopy data, string kind)
+        => data.Options.Where(p => p.Key.StartsWith(kind + "/", StringComparison.Ordinal))
+            .ToDictionary(p => p.Key[(kind.Length + 1)..], p => p.Value);
+
     public static void Validate(Game game, GameCopy data)
     {
         EmbarkSave.Check(data.Bindings is { Length: 0 } && data.Options is { Count: <= 2048 } &&
@@ -35,6 +48,12 @@ sealed class PortableSettings(GameCopy copy, bool importing = false, bool keepGr
         foreach (var (key, value) in data.Options.Concat(data.Graphics))
             EmbarkSave.Check(key.Length <= 160 && game.Files.Any(f => key.StartsWith(f.Kind + "/", StringComparison.Ordinal))
                 && value is { Length: <= 110 } && !value.Any(char.IsControl));
+        if (game.Id == "cs2") CounterStrikeKeys.Validate(Fields(data, "csKeys"));
+        if (game.Id == "valorant") ValorantKeys.Validate(Fields(data, "riotKeys"));
+        if (game.Id == "pubg") PubgScopes.Validate(data.Options);
+        if (game.Id == "fortnite")
+            foreach (var pair in data.Options.Where(p => p.Key.StartsWith("fortMouse/key/", StringComparison.Ordinal)))
+                EmbarkSave.Check(UnrealButton.IsMatch(pair.Value));
     }
 
     private string Field(string name, string current, bool graphics = false, Regex? format = null)
@@ -65,7 +84,23 @@ sealed class PortableSettings(GameCopy copy, bool importing = false, bool keepGr
         kind = file.Kind;
         matches = 0;
         if (kind == "fortMouse")
-            return FortniteMouse.Process(input, (key, value) => Field(key, value));
+        {
+            byte[] updated = FortniteSettings.Process(input, (key, value) => Field(key, value),
+                (key, value) => Field(key, value, format: UnrealButton));
+            EmbarkSave.Check(matches > 0);
+            return updated;
+        }
+        if (kind is "csKeys" or "riotKeys")
+        {
+            var fields = Fields(copy, kind);
+            int count;
+            byte[] updated = kind == "csKeys" ? CounterStrikeKeys.Process(input, fields, importing, out count)
+                                               : ValorantKeys.Process(input, fields, importing, out count);
+            if (!importing)
+                foreach (var (key, value) in fields) copy.Options.Add(kind + "/" + key, value);
+            Imported += count;
+            return updated;
+        }
         EmbarkSave.Check(!input.AsSpan().Contains((byte)0));
         // Latin1 позволяет сохранить все байты незнакомых строк, включая UTF-8 и BOM.
         var lines = Encoding.Latin1.GetString(input).Split('\n');
@@ -107,9 +142,13 @@ sealed class PortableSettings(GameCopy copy, bool importing = false, bool keepGr
         int sep = line.IndexOf(kind switch { "mc" => ':', "bf" or "bfmp" => ' ', _ => '=' });
         if (sep < 1) return line;
         string key = line[..sep].Trim(), value = line[(sep + 1)..];
-        if (kind == "pubg" && section == "[/Script/TslGame.TslGameUserSettings]" && key == "CustomInputSettins")
+        if (kind == "pubg" && section == "[/Script/TslGame.TslGameUserSettings]" && key is "CustomInputSettins" or "CustomInputSettings")
         {
-            string keys = PubgKeys.Replace(value, m =>
+            string scoped = PubgScopes.Process(value, copy.Options, importing, out int scopes);
+            Imported += scopes;
+            bool hasScopes = importing ? scopes > 0 : copy.Options.Keys.Any(k => k.StartsWith(PubgScopes.Prefix, StringComparison.Ordinal));
+            if (hasScopes) matches++;
+            string keys = PubgKeys.Replace(scoped, m =>
             {
                 var g = m.Groups;
                 if (g[2].Value.Contains("Pad", StringComparison.OrdinalIgnoreCase)) return m.Value;
@@ -123,7 +162,11 @@ sealed class PortableSettings(GameCopy copy, bool importing = false, bool keepGr
                 return result;
             });
             return line[..(sep+1)] + PubgMouse.Replace(keys, m =>
-                m.Groups[1].Value + "=" + Field(m.Groups[1].Value, m.Groups[2].Value));
+            {
+                string option = m.Groups[1].Value;
+                if (option == "bIsUsingPerScopeMouseSensitivity" && !hasScopes) return m.Value;
+                return option + "=" + Field(option, m.Groups[2].Value);
+            });
         }
         if (kind == "fort" && key == "UserMixCurrentValues" &&
             section is "[/Script/FortniteUIAudio.FortAudioUserMixSubsystem]" or "[/Script/FortniteUIAudio.FortAudioUserMixGameUserSettings]"

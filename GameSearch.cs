@@ -13,9 +13,10 @@ record Game(string Id, string Name, string Folder, string Branch, string? Cover,
     public bool Supported => Files.Length > 0;
 }
 
-record FileResult(SettingFile Setting, string FullPath, string? Problem, DateTime Modified = default)
+record FileResult(SettingFile Setting, string FullPath, string? Problem, DateTime Modified = default, bool Missing = false)
 {
     public bool Found => Problem is null;
+    public bool CanCreateKeys => Missing && Setting.Kind == "csKeys";
 }
 
 record GameResult(Game Game, string Directory, FileResult[] Files)
@@ -47,29 +48,8 @@ record GameResult(Game Game, string Directory, FileResult[] Files)
         : Preview != null ? "В копии"
         : Installed ? "Установлена" : "Настройки найдены";
     public string Summary => Preview ?? (Game.Embark ? "Клавиши и мышь · Чувствительность, прицел, звук, интерфейс и графика" : Game.Supported
-        ? string.Join(" · ", Files.Where(f => f.Found || Count == 0).Select(f => f.Setting.Label).Distinct())
+        ? string.Join("\u00a0· ", Files.Where(f => f.Found || Count == 0).Select(f => f.Setting.Label).Distinct())
         : "Обнаружена в библиотеке игр");
-    public string Details
-    {
-        get
-        {
-            if (!Game.Supported) return Game.Name;
-            string note = Game.Id switch
-            {
-                "apex" => "Клавиши и кнопки мыши — для совпадающих действий и слотов",
-                "pubg" => "Переносятся привязки и вертикальный множитель мыши\nЗначения чувствительности отдельных прицелов остаются на ПК",
-                "fortnite" => "Чувствительность мыши по осям X и Y, без раскладки клавиш",
-                "valorant" => "Основная раскладка клавиш остаётся в профиле Riot",
-                "cs2" => "Первый слот настроек, без команд и привязок клавиш",
-                _ => ""
-            };
-            string files = NeedsChoice ? "Нажмите на карточку, чтобы выбрать локальный профиль"
-                : string.Join("\n\n", Files.Select(f =>
-                    f.Setting.Label + (f.Found ? "" : " — " + f.Problem) + "\n" + f.FullPath));
-            return note.Length == 0 ? files : note + "\n\n" + files;
-        }
-    }
-
     // Старые резервные копии Embark остаются совместимыми. Имена профилей не попадают в ZIP.
     public string BackupPath(FileResult file)
     {
@@ -104,14 +84,16 @@ static class GameSearch
                new("Графика", @"local\videoconfig.txt", "apexVideo")]),
         Entry("fortnite", "Fortnite", @"FortniteGame\Saved", "", ["FortniteClient", "FortniteLauncher"],
               [new("Звук, интерфейс и графика", @"Config\WindowsClient\GameUserSettings.ini", "fort"),
-               new("Чувствительность мыши", @"ClientSettings.Sav", "fortMouse")]),
+               new("Клавиши, мышь и чувствительность", @"ClientSettings.Sav", "fortMouse")]),
         Entry("pubg", "PUBG: BATTLEGROUNDS", @"TslGame\Saved\Config\WindowsNoEditor", "578080", ["TslGame"],
               [new("Клавиши, мышь, прицел, звук и графика", "GameUserSettings.ini", "pubg")]),
         Entry("valorant", "VALORANT", @"VALORANT\Saved\Config", "", ["VALORANT", "VALORANT-Win64-Shipping"],
-              [new("Мышь, прицел, мини-карта и звук", @"Windows\RiotUserSettings.ini", "riot"),
+              [new("Чувствительность, прицел, карта и звук", @"Windows\RiotUserSettings.ini", "riot"),
+               new("Клавиши и мышь", @"WindowsClient\BackupKeybinds.json", "riotKeys"),
                new("Графика", @"WindowsClient\GameUserSettings.ini", "valorantVideo")]),
         Entry("cs2", "Counter-Strike 2", "userdata", "730", ["cs2"],
-              [new("Мышь и прицел", "cs2_user_convars_0_slot0.vcfg", "csUser"),
+              [new("Чувствительность и прицел", "cs2_user_convars_0_slot0.vcfg", "csUser"),
+               new("Клавиши и мышь", "cs2_user_keys_0_slot0.vcfg", "csKeys"),
                new("Радар и звук", "cs2_machine_convars.vcfg", "csMachine"),
                new("Графика", "cs2_video.txt", "csVideo")]),
         Entry("bf6", "Battlefield 6", @"Battlefield 6\settings\steam", "2807960", ["bf6", "bf6mp"],
@@ -186,7 +168,7 @@ static class GameSearch
         try
         {
             var info = new FileInfo(path);
-            if (!info.Exists) return new(setting, path, "Файл не найден");
+            if (!info.Exists) return new(setting, path, "Файл не найден", Missing: true);
             Transfer.CheckPath(path);
             return new(setting, path, info.Length switch
             {

@@ -89,16 +89,20 @@ static class Transfer
             foreach (var file in result.Files)
             {
                 if (game.Embark && keepGraphics && file == result.Graphics) continue;
-                if (!game.Embark && (!file.Found || !copy.Options.Keys.Concat(keepGraphics ? [] : copy.Graphics.Keys)
+                if (!game.Embark && ((!file.Found && !file.CanCreateKeys) || !copy.Options.Keys.Concat(keepGraphics ? [] : copy.Graphics.Keys)
                         .Any(k => k.StartsWith(file.Setting.Kind + "/", StringComparison.Ordinal)))) continue;
                 string path = Path.Combine(result.Directory, file.Setting.RelativePath);
                 CheckPath(path);
                 byte[]? original;
                 try { original = Read(path); }
-                catch (FileNotFoundException) when (game.Embark && file == result.Keys) { original = null; }
+                catch (FileNotFoundException) when (game.Embark && file == result.Keys || file.CanCreateKeys) { original = null; }
                 byte[] updated;
                 if (!game.Embark)
-                    updated = settings.Process(file.Setting, original!);
+                {
+                    var local = original ?? "\"config\"\r\n{\r\n}\r\n"u8.ToArray();
+                    updated = settings.Process(file.Setting, local);
+                    if (original == null && updated == local) continue;
+                }
                 else if (file == result.Keys)
                 {
                     updated = EmbarkSave.KeyboardAndMouse(game, copy.Bindings, original);
