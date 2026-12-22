@@ -147,14 +147,14 @@ static class GameSearch
                         setting = setting with { RelativePath = Path.GetRelativePath(home, Path.Combine(folder, setting.RelativePath)) };
                     return Inspect(home, setting);
                 }).ToArray();
-                var ready = game.Embark ? files.All(f => f.Found) : files[0].Found;
+                var main = game.Id == "bf6" && files[0].Missing ? files[1] : files[0];
+                var ready = game.Embark ? files.All(f => f.Found) : main.Found;
                 string? profile = profiled ? Path.GetRelativePath(directory, folder).Split(Path.DirectorySeparatorChar)
                     [game.Id == "fortnite" ? 1 : 0] : null;
-                var main = files[game.Id == "fortnite" && profiled ? 1 : 0];
                 yield return new(game, home, files)
                 {
                     Available = ready, Profile = profile,
-                    Modified = main.Modified
+                    Modified = game.Id == "fortnite" && profiled ? files[1].Modified : main.Modified
                 };
             }
         }

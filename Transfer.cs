@@ -88,32 +88,52 @@ static class Transfer
             var settings = new PortableSettings(copy, importing: true, keepGraphics);
             foreach (var file in result.Files)
             {
-                if (game.Embark && keepGraphics && file == result.Graphics) continue;
+                if (game.Embark && file == result.Graphics && (keepGraphics || file.Missing))
+                {
+                    if (!keepGraphics) skipped += copy.Graphics.Count;
+                    continue;
+                }
                 if (!game.Embark && ((!file.Found && !file.CanCreateKeys) || !copy.Options.Keys.Concat(keepGraphics ? [] : copy.Graphics.Keys)
                         .Any(k => k.StartsWith(file.Setting.Kind + "/", StringComparison.Ordinal)))) continue;
                 string path = Path.Combine(result.Directory, file.Setting.RelativePath);
                 CheckPath(path);
-                byte[]? original;
-                try { original = Read(path); }
-                catch (FileNotFoundException) when (game.Embark && file == result.Keys || file.CanCreateKeys) { original = null; }
-                byte[] updated;
-                if (!game.Embark)
+                try
                 {
-                    var local = original ?? "\"config\"\r\n{\r\n}\r\n"u8.ToArray();
-                    updated = settings.Process(file.Setting, local);
-                    if (original == null && updated == local) continue;
-                }
-                else if (file == result.Keys)
-                {
-                    updated = EmbarkSave.KeyboardAndMouse(game, copy.Bindings, original);
-                }
-                else if (file == result.Options)
-                    updated = EmbarkSave.OptionsFile(game, original!, copy.Options, importing: true, keepGraphics);
-                else
-                    updated = GraphicsIni.Process(original!, copy.Graphics, importing: true);
+                    byte[]? original;
+                    try { original = Read(path); }
+                    catch (FileNotFoundException) when (game.Embark && file == result.Keys || file.CanCreateKeys) { original = null; }
+                    byte[] updated;
+                    if (!game.Embark)
+                    {
+                        var local = original ?? "\"config\"\r\n{\r\n}\r\n"u8.ToArray();
+                        updated = settings.Process(file.Setting, local);
+                        if (original == null && updated == local) continue;
+                    }
+                    else if (file == result.Keys)
+                    {
+                        updated = EmbarkSave.KeyboardAndMouse(game, copy.Bindings, original);
+                    }
+                    else if (file == result.Options)
+                    {
+                        updated = EmbarkSave.OptionsFile(game, original!, copy.Options, true, keepGraphics, out int missing);
+                        skipped += missing;
+                    }
+                    else
+                    {
+                        updated = GraphicsIni.Process(original!, copy.Graphics, true, out int missing);
+                        skipped += missing;
+                    }
 
-                if (original == null || !original.AsSpan().SequenceEqual(updated))
-                    changes.Add(new(path, result.BackupPath(file), original, updated, ProtectBackup: !game.Embark));
+                    if (original == null || !original.AsSpan().SequenceEqual(updated))
+                        changes.Add(new(path, result.BackupPath(file), original, updated, ProtectBackup: !game.Embark));
+                }
+                catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or JsonException)
+                {
+                    string detail = ex.Data["OptionsCode"] is string code ? $" Код {code}." : "";
+                    throw new TransferException($"Не удалось применить настройки {game.Name}.\n\n" +
+                        $"Проверьте файл «{Path.GetFileName(path)}» на этом ПК и версии игр на обоих ПК. " +
+                        $"Файлы не изменены.{detail}", ex);
+                }
             }
             if (!game.Embark && settings.Imported == 0)
                 throw new TransferException($"В {game.Name} не нашлось совместимых параметров. Проверьте профиль и выбор графики.");

@@ -1,5 +1,4 @@
 using System.IO;
-using System.Text;
 using System.Text.RegularExpressions;
 
 namespace SaveDrop;
@@ -33,38 +32,47 @@ static class GraphicsIni
     public static bool Allowed(string key, string value) =>
         Sections.Values.Any(keys => keys.Contains(key)) && Regex.IsMatch(value, @"\A[A-Za-z0-9._+-]{1,64}\z");
 
-    public static byte[] Process(byte[] input, Dictionary<string, string> values, bool importing)
+    public static byte[] Process(byte[] input, Dictionary<string, string> values, bool importing) =>
+        Process(input, values, importing, out _);
+
+    public static byte[] Process(byte[] input, Dictionary<string, string> values, bool importing, out int skipped)
     {
-        // Latin1 round-trips the original bytes, including non-ASCII comments.
-        string text = Encoding.Latin1.GetString(input);
+        var text = new SettingsText(input);
+        string[] lines = text.Text.Split('\n');
         string section = "";
-        var seen = new HashSet<string>();
-        var output = new StringBuilder();
-        foreach (var line in text.Split('\n'))
+        var rows = new Dictionary<string, int>();
+        for (int i = 0; i < lines.Length; i++)
         {
-            string trimmed = line.Trim().TrimStart('\xEF','\xBB','\xBF');
-            if (trimmed.StartsWith('[')) section = trimmed;
+            string line = lines[i].Trim();
+            if (line.StartsWith('[')) section = line;
             int equals = line.IndexOf('=');
-            string key = equals > 0 ? line[..equals].Trim() : "";
-            if (Sections.TryGetValue(section, out var keys) && keys.Contains(key))
-            {
-                EmbarkSave.Check(seen.Add(key));
-                string current = line[(equals + 1)..].Trim();
-                if (!importing && Allowed(key, current)) values.Add(key, current);
-                if (importing && values.TryGetValue(key, out string? next) && next != current)
-                {
-                    output.Append(line.AsSpan(0, equals + 1)).Append(next);
-                    if (line.EndsWith('\r')) output.Append('\r');
-                    output.Append('\n');
-                    continue;
-                }
-            }
-            output.Append(line).Append('\n');
+            if (equals <= 0 || !Sections.TryGetValue(section, out var keys)) continue;
+            string key = line[..equals].Trim();
+            if (!keys.Contains(key)) continue;
+            // При дублях или неизвестном формате оставляем все строки параметра на месте.
+            if (!rows.TryAdd(key, i) || !Allowed(key, line[(equals + 1)..].Trim())) rows[key] = -1;
         }
         foreach (var key in new[] { "ResolutionSizeX", "ResolutionSizeY" })
-            EmbarkSave.Check(seen.Contains(key) && values.ContainsKey(key));
+            EmbarkSave.Check(rows.GetValueOrDefault(key, -1) >= 0 && (!importing || values.ContainsKey(key)));
 
-        output.Length--;
-        return importing ? Encoding.Latin1.GetBytes(output.ToString()) : input;
+        skipped = importing ? values.Count : 0;
+        bool changed = false;
+        foreach (var (key, index) in rows)
+        {
+            if (index < 0) continue;
+            string line = lines[index];
+            int start = line.IndexOf('=') + 1;
+            string current = line[start..].Trim();
+            if (!importing) values.Add(key, current);
+            else if (values.TryGetValue(key, out string? next))
+            {
+                skipped--;
+                if (current == next) continue;
+                start = line.IndexOf(current, start, StringComparison.Ordinal);
+                lines[index] = line[..start] + next + line[(start + current.Length)..];
+                changed = true;
+            }
+        }
+        return changed ? text.Encode(string.Join('\n', lines)) : input;
     }
 }

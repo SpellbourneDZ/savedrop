@@ -59,7 +59,10 @@ static class PubgScopes
         int end = End(text, start);
         string list = old || mouse.Success ? text[start..end] : "";
         string type = old ? "Mouse" : "";
-        var seen = new HashSet<string>();
+        // Перезапись только одной из нескольких записей прицела неоднозначна.
+        var counts = Entry.Matches(list).CountBy(m => m.Groups["name"].Value, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(StringComparer.OrdinalIgnoreCase);
+        int matched = 0;
         string updated = Entry.Replace(list, m =>
         {
             string name = m.Groups["name"].Value;
@@ -67,16 +70,18 @@ static class PubgScopes
             var slider = m.Groups["slider"];
             var converted = m.Groups["converted"];
             string pair = slider.Value + "," + converted.Value;
-            Check(seen.Add(name) && Pair.IsMatch(pair));
+            if (counts[name] != 1 || !Pair.IsMatch(pair)) return m.Value;
             if (!importing) { options.TryAdd(Prefix + name, pair); return m.Value; }
-            if (!pending.Remove(name, out string? next) || pair == next) return m.Value;
+            if (!pending.Remove(name, out string? next)) return m.Value;
+            matched++;
+            if (pair == next) return m.Value;
             var values = next.Split(',');
             return m.Value[..(slider.Index - m.Index)] + values[0] +
                 m.Value[(slider.Index + slider.Length - m.Index)..(converted.Index - m.Index)] +
                 values[1] + m.Value[(converted.Index + converted.Length - m.Index)..];
         });
         if (!importing) return text;
-        applied = seen.Count(n => options.ContainsKey(Prefix + n));
+        applied = matched;
         foreach (var (name, pair) in pending)
         {
             // Не создаём дубль поверх записи другой версии, которую не удалось прочитать.

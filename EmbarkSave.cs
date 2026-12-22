@@ -110,10 +110,14 @@ static class EmbarkSave
     // Only the value bytes and MapProperty size change. Keep the local header,
     // unrelated entries (including gamepad), order and AdditionalData byte for byte.
     public static byte[] OptionsFile(Game game, byte[] input, Dictionary<string, string> values,
-                                     bool importing, bool keepGraphics = false)
+                                     bool importing, bool keepGraphics = false) =>
+        OptionsFile(game, input, values, importing, keepGraphics, out _);
+
+    public static byte[] OptionsFile(Game game, byte[] input, Dictionary<string, string> values,
+                                     bool importing, bool keepGraphics, out int skipped)
     {
         using var r = new BinaryReader(new MemoryStream(input));
-        try { return ProcessOptions(r, game, input, values, importing, keepGraphics); }
+        try { return ProcessOptions(r, game, input, values, importing, keepGraphics, out skipped); }
         catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException)
         {
             // Report the byte offset without logging the file or any player values.
@@ -123,7 +127,7 @@ static class EmbarkSave
     }
 
     private static byte[] ProcessOptions(BinaryReader r, Game game, byte[] input,
-        Dictionary<string, string> values, bool importing, bool keepGraphics)
+        Dictionary<string, string> values, bool importing, bool keepGraphics, out int skipped)
     {
         int packageVersion = Header(r, game, "/Script/EmbarkOptionSystem.EmbarkOptionSaveGameV1");
         bool legacy = game.Id == "finals" && packageVersion == 1009;
@@ -173,7 +177,12 @@ static class EmbarkSave
             field = ReadString(r);
         }
         Check(field == "None" && r.ReadInt32() == 0 && r.BaseStream.Position == input.Length);
-        Check(values.Keys.All(k => (keepGraphics && IsGraphics(k)) || seen.Contains(Prefix + k)));
+        skipped = 0;
+        if (importing)
+        {
+            Check(seen.Contains(Prefix + game.SensitivityKey) && seen.Contains(Prefix + "Audio.MasterVolume"));
+            skipped = values.Keys.Count(k => !(keepGraphics && IsGraphics(k)) && !seen.Contains(Prefix + k));
+        }
         if (copied == 0) return input;
         writer.Write(input, copied, input.Length - copied);
         output.Position = sizeOffset;

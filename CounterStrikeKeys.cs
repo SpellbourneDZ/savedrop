@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.RegularExpressions;
 using static SaveDrop.EmbarkSave;
 
@@ -22,7 +21,8 @@ static class CounterStrikeKeys
         "slot0", "slot1", "slot2", "slot3", "slot4", "slot5", "slot6", "slot7", "slot8", "slot9",
         "slot10", "slot11", "slot12", "slot13", "slot14", "slot15", "slot16", "slot17", "slot18", "slot19"
     };
-    private static readonly Regex File = new("""\A\s*"config"\s*\{(?:\s*"bindings"\s*\{(?<body>[^{}]*)\})?\s*\}\s*\z""");
+    // Скобки внутри строки (например, в команде чата) не закрывают секцию.
+    private static readonly Regex File = new("""\A\s*"config"\s*\{(?:\s*"bindings"\s*\{(?<body>(?>[^{}"]+|"(?:\\.|[^"\\])*")*)\})?\s*\}\s*\z""");
     private static readonly Regex Binding = new("""^\s*"((?:\\.|[^"\\])+)"\s*"((?:\\.|[^"\\])*)"\s*$""");
 
     public static void Validate(Dictionary<string, string> fields)
@@ -38,13 +38,13 @@ static class CounterStrikeKeys
     public static byte[] Process(byte[] input, Dictionary<string, string> fields, bool importing, out int applied)
     {
         applied = 0;
-        bool bom = input.AsSpan().StartsWith(Encoding.UTF8.Preamble);
-        string text = Encoding.Latin1.GetString(input, bom ? 3 : 0, input.Length - (bom ? 3 : 0));
+        var source = new SettingsText(input);
+        string text = source.Text;
         var match = File.Match(text);
         Check(match.Success);
         var body = match.Groups["body"];
         string nl = text.Contains("\r\n") ? "\r\n" : "\n";
-        string[] lines = body.Value.Split(nl);
+        string[] lines = body.Value.Replace("\r\n", "\n").Split('\n');
         var editable = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var reserved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var local = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -56,8 +56,13 @@ static class CounterStrikeKeys
             Check(pair.Success);
             string key = pair.Groups[1].Value.Replace(@"\\", @"\"), action = pair.Groups[2].Value;
             if (!Button.IsMatch(key)) continue;
-            Check(!editable.ContainsKey(key) && !reserved.Contains(key));
-            if (!Actions.Contains(action)) { reserved.Add(key); continue; }
+            if (reserved.Contains(key)) continue;
+            if (editable.Remove(key) || !Actions.Contains(action))
+            {
+                local.Remove(key);
+                reserved.Add(key);
+                continue;
+            }
             editable.Add(key, i);
             local.Add(key, action);
         }
@@ -92,7 +97,6 @@ static class CounterStrikeKeys
         string updated = nl + string.Join(nl, entries) + nl + "\t";
         string result = body.Success ? text[..body.Index] + updated + text[(body.Index + body.Length)..]
             : "\"config\"" + nl + "{" + nl + "\t\"bindings\"" + nl + "\t{" + updated + "}" + nl + "}" + nl;
-        byte[] bytes = Encoding.Latin1.GetBytes(result);
-        return bom ? [.. Encoding.UTF8.Preamble, .. bytes] : bytes;
+        return source.Encode(result);
     }
 }

@@ -77,8 +77,12 @@ static class ValorantKeys
         var root = JsonNode.Parse(input.AsSpan(bom ? 3 : 0), documentOptions: new JsonDocumentOptions
             { AllowDuplicateProperties = false, MaxDepth = 32 }) as JsonObject ?? throw new InvalidDataException();
         if (root["settingsVersion"] is not JsonValue v || !v.TryGetValue<int>(out int version) ||
-            version is < 0 or > 99999 || root["actionMappings"] is not JsonArray actions ||
-            root["axisMappings"] is not JsonArray axes || actions.Count + axes.Count > 2048) throw new InvalidDataException();
+            version is < 0 or > 99999) throw new InvalidDataException();
+        JsonArray? List(string key) => !root.ContainsKey(key) ? null :
+            root[key] as JsonArray ?? throw new InvalidDataException();
+        var actions = List("actionMappings");
+        var axes = List("axisMappings");
+        Check((actions != null || axes != null) && (actions?.Count ?? 0) + (axes?.Count ?? 0) <= 2048);
 
         var pending = new Dictionary<string, string>(fields);
         if (importing)
@@ -88,23 +92,26 @@ static class ValorantKeys
                 return input;
             applied++;
         }
-        bool complete = true, changed = false;
-        var seen = new HashSet<string>();
+        bool complete = actions != null, changed = false;
         foreach (bool axis in new[] { false, true })
         {
             var list = axis ? axes : actions;
+            if (list == null) continue;
+            // Не выбираем произвольно одно из нескольких назначений на один слот.
+            var duplicates = list.OfType<JsonObject>().Select(row => Id(row, axis))
+                .Where(id => id != null).GroupBy(id => id).Where(g => g.Count() > 1)
+                .Select(g => g.Key).ToHashSet();
             for (int i = list.Count - 1; i >= 0; i--)
             {
                 if (list[i] is not JsonObject row) throw new InvalidDataException();
                 string? id = Id(row, axis);
                 string? old = Value(row, axis);
-                if (id == null || old == null || !Valid(id, old))
+                if (id == null || duplicates.Contains(id) || old == null || !Valid(id, old))
                 {
                     if (id != null) pending.Remove(id);
                     if (!axis) complete = false;
                     continue;
                 }
-                Check(seen.Add(id));
                 if (!importing) { fields.Add(id, old); continue; }
                 if (pending.Remove(id, out string? next))
                 {
@@ -124,7 +131,7 @@ static class ValorantKeys
         if (!importing) fields.Add("layout", version + (complete ? "/full" : "/merge"));
         foreach (var (id, value) in pending)
         {
-            if (!ActionId.IsMatch(id)) continue;
+            if (actions == null || !ActionId.IsMatch(id)) continue;
             var parts = id.Split('/');
             var row = new JsonObject { ["name"] = parts[1], ["characterName"] = "None", ["bindIndex"] = int.Parse(parts[2]) };
             SetAction(row, value);

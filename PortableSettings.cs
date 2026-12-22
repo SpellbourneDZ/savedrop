@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.RegularExpressions;
 
 namespace SaveDrop;
@@ -74,7 +73,7 @@ sealed class PortableSettings(GameCopy copy, bool importing = false, bool keepGr
         }
         if (graphics && keepGraphics || !values.TryGetValue(key, out string? next)) return current;
         EmbarkSave.Check(format.IsMatch(next) && !Controller.IsMatch(next));
-        if (format == Number) EmbarkSave.Check(bool.TryParse(current, out _) == bool.TryParse(next, out _));
+        if (format == Number && bool.TryParse(current, out _) != bool.TryParse(next, out _)) return current;
         Imported++;
         return next;
     }
@@ -101,16 +100,14 @@ sealed class PortableSettings(GameCopy copy, bool importing = false, bool keepGr
             Imported += count;
             return updated;
         }
-        EmbarkSave.Check(!input.AsSpan().Contains((byte)0));
-        // Latin1 позволяет сохранить все байты незнакомых строк, включая UTF-8 и BOM.
-        var lines = Encoding.Latin1.GetString(input).Split('\n');
+        var text = new SettingsText(input);
+        var lines = text.Text.Split('\n');
         string section = "";
         bool changed = false;
         for (int i = 0; i < lines.Length; i++)
         {
             string original = lines[i];
             string line = original.Trim();
-            if (i == 0) line = line.TrimStart('\xEF','\xBB','\xBF');
             if (line.Length == 0 || line[0] is ';' or '#') continue;
             if (line[0] == '[') { section = line; continue; }
             string updated = Line(line, section);
@@ -119,8 +116,18 @@ sealed class PortableSettings(GameCopy copy, bool importing = false, bool keepGr
             lines[i] = original[..start] + updated + original[(start + line.Length)..];
             changed = true;
         }
-        EmbarkSave.Check(matches > 0);
-        return changed ? Encoding.Latin1.GetBytes(string.Join('\n', lines)) : input;
+        // Игра может записывать только отличия от стандартных настроек.
+        // Пустой профиль известного формата не мешает остальным файлам игры.
+        EmbarkSave.Check(matches > 0 || (kind switch
+        {
+            "csUser" or "csMachine" => Regex.IsMatch(text.Text, """\A\s*"config"\s*\{(?:\s*"convars"\s*\{[^{}]*\})?\s*\}\s*\z"""),
+            "apex" or "apexProfile" => lines.Any(l => Cfg.IsMatch(l.Trim())),
+            "riot" => lines.Any(l => l.Trim() == "[Settings]"),
+            "bf" or "bfmp" => lines.Any(l => Regex.IsMatch(l, @"^\s*Gst[A-Za-z]+\.\w+\s+\S+")),
+            "valorantVideo" or "fort" => lines.Any(l => l.Trim() == "[ScalabilityGroups]"),
+            _ => false
+        }));
+        return changed ? text.Encode(string.Join('\n', lines)) : input;
     }
 
     private string Line(string line, string section)
@@ -139,9 +146,11 @@ sealed class PortableSettings(GameCopy copy, bool importing = false, bool keepGr
             if (!m.Success) return line;
             return Replace(line, m.Groups[2], Scalar(section, m.Groups[1].Value, m.Groups[2].Value));
         }
-        int sep = line.IndexOf(kind switch { "mc" => ':', "bf" or "bfmp" => ' ', _ => '=' });
+        int sep = kind is "bf" or "bfmp" ? line.IndexOfAny([' ', '\t']) : line.IndexOf(kind == "mc" ? ':' : '=');
         if (sep < 1) return line;
-        string key = line[..sep].Trim(), value = line[(sep + 1)..];
+        int start = sep + 1;
+        while (start < line.Length && line[start] is ' ' or '\t') start++;
+        string key = line[..sep].Trim(), value = line[start..];
         if (kind == "pubg" && section == "[/Script/TslGame.TslGameUserSettings]" && key is "CustomInputSettins" or "CustomInputSettings")
         {
             string scoped = PubgScopes.Process(value, copy.Options, importing, out int scopes);
@@ -161,7 +170,7 @@ sealed class PortableSettings(GameCopy copy, bool importing = false, bool keepGr
                 }
                 return result;
             });
-            return line[..(sep+1)] + PubgMouse.Replace(keys, m =>
+            return line[..start] + PubgMouse.Replace(keys, m =>
             {
                 string option = m.Groups[1].Value;
                 if (option == "bIsUsingPerScopeMouseSensitivity" && !hasScopes) return m.Value;
@@ -172,10 +181,10 @@ sealed class PortableSettings(GameCopy copy, bool importing = false, bool keepGr
             section is "[/Script/FortniteUIAudio.FortAudioUserMixSubsystem]" or "[/Script/FortniteUIAudio.FortAudioUserMixGameUserSettings]"
             && Mix.Match(value) is { Success: true } bus)
         {
-            return line[..(sep+1)] + Replace(value, bus.Groups[2],
+            return line[..start] + Replace(value, bus.Groups[2],
                 Field(section + "/" + bus.Groups[1].Value, bus.Groups[2].Value));
         }
-        return line[..(sep+1)] + Scalar(section, key, value);
+        return line[..start] + Scalar(section, key, value);
     }
 
     private static string Replace(string line, Group g, string value, int offset = 0) =>

@@ -85,6 +85,9 @@ record SettingsZip(int Format, GameCopy[] Games)
                     Transfer.CheckPath(file.FullPath);
                     settings.Process(file.Setting, Transfer.Read(file.FullPath));
                 }
+                if (data.Options.Count + data.Graphics.Count == 0)
+                    throw new TransferException($"В профиле {game.Name} пока нет параметров для переноса. " +
+                        "Измените настройки в игре, закройте её и обновите список.");
                 data.Validate(game);
                 return data;
             }
