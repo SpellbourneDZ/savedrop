@@ -2,6 +2,17 @@
 
 Встроенные миниатюры размером 246 × 369 пикселей используются в библиотеке SaveDrop. Изображения и товарные знаки принадлежат соответствующим правообладателям. Лицензия MIT на код клиента не распространяется на эти материалы.
 
+SaveDrop — независимая программа. Издатели игр не участвуют в её разработке и не одобряли её. Ниже указаны источники изображений. Эти ссылки не предоставляют разрешения на их дальнейшее распространение.
+
+## Уведомления правообладателей
+
+- **Apex Legends, Battlefield 6 и Battlefield 2042**. This project is not endorsed by or affiliated with EA or its licensors. [Правила EA](https://help.ea.com/en/articles/security-and-rules/ea-content-policy/)
+- **Fortnite**. Часть материалов принадлежит Epic Games, Inc. и охраняется авторским правом и правами на товарные знаки. Epic сохраняет все права. Материал неофициальный, Epic его не одобряла. [Правила Epic](https://legal.epicgames.com/epicgames/fan-art-policy)
+- **VALORANT**. Права на материалы и товарные знаки Riot Games принадлежат Riot Games, Inc. Riot Games не спонсирует и не одобряет SaveDrop. Мнения разработчика программы не отражают позицию Riot Games. [Правила Riot Games](https://www.riotgames.com/en/legal)
+- **Minecraft**. SaveDrop не является официальным продуктом Minecraft. Программа не связана с Mojang или Microsoft и не одобрена ими. [Правила Minecraft](https://www.minecraft.net/en-us/usage-guidelines)
+
+## Источники
+
 | Файл | Игра | Источник |
 |---|---|---|
 | finals.jpg | THE FINALS | [Steam](https://store.steampowered.com/app/2073850/) |

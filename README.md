@@ -52,8 +52,8 @@ dotnet publish SaveDrop.csproj -c Release -o output -p:IncludeSourceRevisionInIn
 Get-FileHash output/SaveDrop.exe -Algorithm SHA256
 ```
 
-[GitHub Actions](https://github.com/SpellbourneDZ/savedrop/actions/workflows/build.yml) собирает клиент на Windows. Для сборки и локального переноса не нужны ключи или доступ к серверу. У версии 1.2.1 нет цифровой подписи. Сверить SHA-256 можно по файлу `SHA256SUMS.txt` в [выпуске 1.2.1](https://github.com/SpellbourneDZ/savedrop-landing/releases/tag/v1.2.1). Задание подписи запускается только вручную для ветки main и требует подключения SignPath. Сборка не публикует релизы автоматически.
+[GitHub Actions](https://github.com/SpellbourneDZ/savedrop/actions/workflows/build.yml) собирает клиент на Windows. Для сборки и локального переноса не нужны ключи или доступ к серверу. У версии 1.2.2 нет цифровой подписи. Сверить SHA-256 можно по файлу `SHA256SUMS.txt` в [выпуске 1.2.2](https://github.com/SpellbourneDZ/savedrop-landing/releases/tag/v1.2.2). Задание подписи запускается только вручную для ветки main и требует подключения SignPath. Сборка не публикует релизы автоматически.
 
 ## Лицензия
 
-Код клиента распространяется по [MIT](LICENSE). У шрифта [Medeo Sans](https://github.com/DNFDEVS/medeo-font) отдельная [лицензия SIL OFL 1.1](Fonts/OFL.txt). Права на [обложки игр](Assets/Covers/SOURCES.md) принадлежат их правообладателям. Лицензия MIT на них не распространяется.
+SaveDrop — независимый проект, не связанный с издателями игр. Код клиента распространяется по [MIT](LICENSE). У шрифта [Medeo Sans](https://github.com/DNFDEVS/medeo-font) отдельная [лицензия SIL OFL 1.1](Fonts/OFL.txt). Права на [обложки игр](Assets/Covers/SOURCES.md) принадлежат их правообладателям. Лицензия MIT на них не распространяется.
