@@ -63,20 +63,48 @@ static class EmbarkSave
         return Encoding.Latin1.GetString(bytes, 0, size - 1);
     }
 
-    private static void Header(BinaryReader r, Game game, string className)
+    private static int Header(BinaryReader r, Game game, string className)
     {
         Check(r.ReadUInt32() == 0x53415647 && r.ReadInt32() == 3); // GVAS
+        r.BaseStream.Position = 12;
+        int packageVersion = r.ReadInt32();
         r.BaseStream.Position = 26;
         Check(ReadString(r).StartsWith(game.Branch, StringComparison.Ordinal) && r.ReadInt32() == 3);
         int versions = r.ReadInt32();
         Check(versions is >= 0 and <= 1024);
         r.BaseStream.Position += versions * 20L;
-        Check(ReadString(r) == className && r.ReadByte() == 0);
+        Check(ReadString(r) == className);
+        return packageVersion;
     }
 
     internal static void Tag(BinaryReader r, string name, string type, int children = 0)
     {
         Check(ReadString(r) == name && ReadString(r) == type && r.ReadInt32() == children);
+    }
+
+    // THE FINALS 11.03 stores size and array index before the child types.
+    // New tags store the type tree first, then the payload size.
+    private static (int Offset, int Size) OptionTag(BinaryReader r, bool legacy,
+        string type, params string[] children)
+    {
+        Check(ReadString(r) == type);
+        int offset, size;
+        if (legacy)
+        {
+            offset = (int)r.BaseStream.Position;
+            size = r.ReadInt32();
+            Check(r.ReadInt32() == 0);
+            foreach (string child in children) Check(ReadString(r) == child);
+        }
+        else
+        {
+            Check(r.ReadInt32() == children.Length);
+            foreach (string child in children) Check(ReadString(r) == child && r.ReadInt32() == 0);
+            offset = (int)r.BaseStream.Position;
+            size = r.ReadInt32();
+        }
+        Check(r.ReadByte() == 0 && size >= 0 && size <= r.BaseStream.Length - r.BaseStream.Position);
+        return (offset, size);
     }
 
     // Only the value bytes and MapProperty size change. Keep the local header,
@@ -85,15 +113,26 @@ static class EmbarkSave
                                      bool importing, bool keepGraphics = false)
     {
         using var r = new BinaryReader(new MemoryStream(input));
-        Header(r, game, "/Script/EmbarkOptionSystem.EmbarkOptionSaveGameV1");
-        Tag(r, "Version", "IntProperty");
-        Check(r.ReadInt32() == 4 && r.ReadByte() == 0 && r.ReadInt32() == 8);
-        Tag(r, "Properties", "MapProperty", 2);
-        Check(ReadString(r) == "NameProperty" && r.ReadInt32() == 0 &&
-              ReadString(r) == "StrProperty" && r.ReadInt32() == 0);
-        int sizeOffset = (int)r.BaseStream.Position;
-        int size = r.ReadInt32();
-        Check(size > 8 && size <= input.Length && r.ReadByte() == 0 && r.ReadInt32() == 0);
+        try { return ProcessOptions(r, game, input, values, importing, keepGraphics); }
+        catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException)
+        {
+            // Report the byte offset without logging the file or any player values.
+            ex.Data["OptionsCode"] = $"SAV-{input.Length}-{r.BaseStream.Position}";
+            throw;
+        }
+    }
+
+    private static byte[] ProcessOptions(BinaryReader r, Game game, byte[] input,
+        Dictionary<string, string> values, bool importing, bool keepGraphics)
+    {
+        int packageVersion = Header(r, game, "/Script/EmbarkOptionSystem.EmbarkOptionSaveGameV1");
+        bool legacy = game.Id == "finals" && packageVersion == 1009;
+        if (!legacy) Check(r.ReadByte() == 0);
+        Check(ReadString(r) == "Version" && OptionTag(r, legacy, "IntProperty").Size == 4 && r.ReadInt32() == 8);
+        Check(ReadString(r) == "Properties");
+        var (sizeOffset, size) = OptionTag(r, legacy, "MapProperty", "NameProperty", "StrProperty");
+        long mapEnd = r.BaseStream.Position + size;
+        Check(size > 8 && r.ReadInt32() == 0);
         int count = r.ReadInt32();
         Check(count is > 0 and <= 4096);
 
@@ -122,13 +161,18 @@ static class EmbarkSave
                 copied = (int)r.BaseStream.Position;
             }
         }
-        Check(r.BaseStream.Position == sizeOffset + 5 + size);
-        Tag(r, "AdditionalData", "ArrayProperty", 1);
-        Check(ReadString(r) == "ByteProperty" && r.ReadInt32() == 0);
-        int extraSize = r.ReadInt32();
-        Check(extraSize >= 4 && extraSize <= input.Length && r.ReadByte() == 0 && r.ReadInt32() == extraSize - 4);
-        r.BaseStream.Position += extraSize - 4;
-        Check(ReadString(r) == "None" && r.ReadInt32() == 0 && r.BaseStream.Position == input.Length);
+        Check(r.BaseStream.Position == mapEnd);
+        // Some profiles end directly after Properties. Never synthesize or copy
+        // AdditionalData from the source PC, and still require an intact terminator.
+        string field = ReadString(r);
+        if (field == "AdditionalData")
+        {
+            int extraSize = OptionTag(r, legacy, "ArrayProperty", "ByteProperty").Size;
+            Check(extraSize >= 4 && r.ReadInt32() == extraSize - 4);
+            r.BaseStream.Position += extraSize - 4;
+            field = ReadString(r);
+        }
+        Check(field == "None" && r.ReadInt32() == 0 && r.BaseStream.Position == input.Length);
         Check(values.Keys.All(k => (keepGraphics && IsGraphics(k)) || seen.Contains(Prefix + k)));
         if (copied == 0) return input;
         writer.Write(input, copied, input.Length - copied);
@@ -240,6 +284,7 @@ static class EmbarkSave
     {
         using var r = new BinaryReader(new MemoryStream(data));
         Header(r, game, "/Script/Angelscript.EmbarkSaveGameClientKeyBindingsV2");
+        Check(r.ReadByte() == 0);
         var header = data[..(int)r.BaseStream.Position];
         var arrays = new Dictionary<string, MappingArray>();
         while (true)

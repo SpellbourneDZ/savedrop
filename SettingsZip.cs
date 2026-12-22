@@ -92,13 +92,23 @@ record SettingsZip(int Format, GameCopy[] Games)
             var copy = new GameCopy(game.Id, keys, new(), new());
             file = result.Options;
             EmbarkSave.OptionsFile(game, Transfer.Read(file.FullPath), copy.Options, importing: false);
-            EmbarkSave.Check(copy.Options.ContainsKey(game.SensitivityKey) && copy.Options.ContainsKey("Audio.MasterVolume"));
+            if (!copy.Options.ContainsKey(game.SensitivityKey) || !copy.Options.ContainsKey("Audio.MasterVolume"))
+            {
+                string missing = !copy.Options.ContainsKey(game.SensitivityKey) ? "чувствительность мыши" : "общую громкость";
+                throw new TransferException($"Не удалось сохранить настройки {game.Name}.\n\n" +
+                    $"В файле «{Path.GetFileName(file.FullPath)}» не удалось прочитать {missing}. " +
+                    "Проверьте это значение в игре и сохраните настройки.");
+            }
             file = result.Graphics;
             GraphicsIni.Process(Transfer.Read(file.FullPath), copy.Graphics, importing: false);
             return copy;
         }
         catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or JsonException)
         {
+            if (ex.Data["OptionsCode"] is string code)
+                throw new TransferException($"Не удалось сохранить настройки {game.Name}.\n\n" +
+                    $"SaveDrop не распознал структуру файла «{Path.GetFileName(file.FullPath)}». " +
+                    $"Сообщите разработчику версию игры и код {code}.", ex);
             throw new TransferException($"Не удалось сохранить настройки {game.Name}.\n\n" +
                 $"SaveDrop не распознал файл «{Path.GetFileName(file.FullPath)}». " +
                 "Закройте игру и повторите попытку. Если ошибка повторится, сообщите название файла и версию игры.", ex);
