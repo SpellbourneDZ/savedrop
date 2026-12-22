@@ -1,6 +1,7 @@
 # Public Windows client only. Explicitly allow new directories before publishing.
 /*
 !/.gitignore
+!/.gitattributes
 !/.github/
 !/LICENSE
 !/README.md
