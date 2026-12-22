@@ -22,11 +22,11 @@
                             <LinearGradientBrush StartPoint="0,0" EndPoint=".25,1">
                                 <GradientStop Color="#112047" Offset="0"/>
                                 <GradientStop Color="#406AA0" Offset=".45"/>
-                                <GradientStop Color="#72ECD2" Offset=".73"/>
+                                <GradientStop Color="{StaticResource AccentColor}" Offset=".73"/>
                             </LinearGradientBrush>
                         </GeometryDrawing.Brush>
                     </GeometryDrawing>
-                    <GeometryDrawing Brush="#D4FFF5">
+                    <GeometryDrawing Brush="#F1FFCD">
                         <GeometryDrawing.Geometry>
                             <EllipseGeometry Center="52,43" RadiusX="15" RadiusY="15"/>
                         </GeometryDrawing.Geometry>
@@ -97,7 +97,7 @@
                                 <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Accent}"/>
                                 <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
                                 <Setter TargetName="Status" Property="Foreground" Value="{StaticResource Accent}"/>
-                                <Setter TargetName="Card" Property="Background" Value="#163643"/>
+                                <Setter TargetName="Card" Property="Background" Value="{StaticResource SelectedCard}"/>
                             </Trigger>
                             <DataTrigger Binding="{Binding Available}" Value="False">
                                 <Setter TargetName="Status" Property="Foreground" Value="{StaticResource Hint}"/>
@@ -119,13 +119,8 @@
             </Grid.RowDefinitions>
             <Grid Margin="30,0,20,0">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
-                    <Border Width="31" Height="31" Background="#79F2CB" CornerRadius="8">
-                        <Path Fill="#092621" RenderTransformOrigin="0.5,0.5"
-                              Data="M5,13 L8,9 Q9.5,7 12,7 H24 L20,3 H25 L31,9 25,15 H20 L24,11 H12 Q11,11 10,13 Z
-                                    M27,19 L24,23 Q22.5,25 20,25 H8 L12,29 H7 L1,23 7,17 H12 L8,21 H20 Q21,21 22,19 Z">
-                            <Path.RenderTransform><ScaleTransform ScaleX="0.82" ScaleY="0.82"/></Path.RenderTransform>
-                        </Path>
-                    </Border>
+                    <Image Width="34" Height="34" Source="Assets/SaveDrop-128.png"
+                           RenderOptions.BitmapScalingMode="HighQuality" SnapsToDevicePixels="True"/>
                     <TextBlock Margin="9,0" FontWeight="Bold" FontSize="21" VerticalAlignment="Center" Text="SaveDrop"/>
                     <TextBlock x:Name="VersionText" FontSize="12" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,3,0,0"/>
                 </StackPanel>

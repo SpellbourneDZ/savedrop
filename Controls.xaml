@@ -12,8 +12,10 @@
     <SolidColorBrush x:Key="Hover" Color="#18DAEDFF"/>
     <SolidColorBrush x:Key="Input" Color="#A1071021"/>
     <SolidColorBrush x:Key="InputEdge" Color="#637FA0C8"/>
-    <SolidColorBrush x:Key="Accent" Color="#79F2CB"/>
-    <SolidColorBrush x:Key="OnAccent" Color="#092621"/>
+    <Color x:Key="AccentColor">#CCFF57</Color>
+    <SolidColorBrush x:Key="Accent" Color="{StaticResource AccentColor}"/>
+    <SolidColorBrush x:Key="OnAccent" Color="#172304"/>
+    <SolidColorBrush x:Key="SelectedCard" Color="#293A36"/>
     <SolidColorBrush x:Key="Hint" Color="#FFCB87"/>
     <SolidColorBrush x:Key="Error" Color="#FFAC9B"/>
     <SolidColorBrush x:Key="DialogFill" Color="#192941"/>
@@ -27,10 +29,11 @@
         <GradientStop Color="#B61B2C46" Offset="1"/>
     </LinearGradientBrush>
     <LinearGradientBrush x:Key="Primary" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#94FFDD" Offset="0"/>
-        <GradientStop Color="#62E6BF" Offset="1"/>
+        <GradientStop Color="#DAFF82" Offset="0"/>
+        <GradientStop Color="{StaticResource AccentColor}" Offset=".5"/>
+        <GradientStop Color="#BBF143" Offset="1"/>
     </LinearGradientBrush>
-    <SolidColorBrush x:Key="OnPrimary" Color="#081F21"/>
+    <SolidColorBrush x:Key="OnPrimary" Color="#121B06"/>
 
     <Style TargetType="ScrollBar">
         <Setter Property="Width" Value="10"/>

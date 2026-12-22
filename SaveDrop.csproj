@@ -20,6 +20,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Resource Include="Assets\*.ico" />
+    <Resource Include="Assets\SaveDrop-128.png;Assets\LUCIDE-LICENSE.txt" />
     <Resource Include="Assets\Covers\*.jpg" />
     <Resource Include="Fonts\*.ttf;Fonts\OFL.txt" />
   </ItemGroup>

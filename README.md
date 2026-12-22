@@ -56,4 +56,6 @@ Get-FileHash output/SaveDrop.exe -Algorithm SHA256
 
 ## Лицензия
 
+На клавише в значке SaveDrop использован [Cloud Upload](https://lucide.dev/icons/cloud-upload) из набора Lucide. [Условия лицензии](Assets/LUCIDE-LICENSE.txt) включены в приложение.
+
 SaveDrop — независимый проект, не связанный с издателями игр. Код клиента распространяется по [MIT](LICENSE). У шрифта [Medeo Sans](https://github.com/DNFDEVS/medeo-font) отдельная [лицензия SIL OFL 1.1](Fonts/OFL.txt). Права на [обложки игр](Assets/Covers/SOURCES.md) принадлежат их правообладателям. Лицензия MIT на них не распространяется.

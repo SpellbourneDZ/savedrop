@@ -12,6 +12,8 @@
 !/Assets/
 /Assets/*
 !/Assets/SaveDrop.ico
+!/Assets/SaveDrop-128.png
+!/Assets/LUCIDE-LICENSE.txt
 !/Assets/Covers/
 /Assets/Covers/*
 !/Assets/Covers/*.jpg
