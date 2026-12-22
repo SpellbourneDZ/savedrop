@@ -50,7 +50,7 @@ dotnet publish SaveDrop.csproj -c Release -o output -p:IncludeSourceRevisionInIn
 Get-FileHash output/SaveDrop.exe -Algorithm SHA256
 ```
 
-[GitHub Actions](https://github.com/SpellbourneDZ/savedrop/actions/workflows/build.yml) собирает клиент на Windows. Для сборки и локального переноса не нужны ключи или доступ к серверу. У версии 1.1.0 нет цифровой подписи. Сверить SHA-256 можно по файлу `SHA256SUMS.txt` в [выпуске 1.1.0](https://github.com/SpellbourneDZ/savedrop-landing/releases/tag/v1.1.0). Задание подписи запускается только вручную для ветки main и требует подключения SignPath. Сборка не публикует релизы автоматически.
+[GitHub Actions](https://github.com/SpellbourneDZ/savedrop/actions/workflows/build.yml) собирает клиент на Windows. Для сборки и локального переноса не нужны ключи или доступ к серверу. У версии 1.2.1 нет цифровой подписи. Сверить SHA-256 можно по файлу `SHA256SUMS.txt` в [выпуске 1.2.1](https://github.com/SpellbourneDZ/savedrop-landing/releases/tag/v1.2.1). Задание подписи запускается только вручную для ветки main и требует подключения SignPath. Сборка не публикует релизы автоматически.
 
 ## Лицензия
 

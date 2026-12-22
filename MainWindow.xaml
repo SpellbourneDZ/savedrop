@@ -3,7 +3,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Title="SaveDrop" Icon="Assets/SaveDrop.ico" Language="ru-RU" PreviewKeyDown="Window_KeyDown"
-    Width="896" Height="632" WindowStartupLocation="CenterScreen"
+    Width="1100" Height="632" WindowStartupLocation="CenterScreen"
     MaxHeight="{Binding Source={x:Static SystemParameters.WorkArea}, Path=Height}"
     MaxWidth="{Binding Source={x:Static SystemParameters.WorkArea}, Path=Width}"
     ResizeMode="CanMinimize" Background="{StaticResource Backdrop}" Foreground="{StaticResource Ink}"
@@ -269,7 +269,7 @@
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding Items.Count, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Value="1">
                                                         <Setter Property="Columns" Value="1"/>
-                                                        <Setter Property="MaxWidth" Value="427"/>
+                                                        <Setter Property="MaxWidth" Value="529"/>
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
