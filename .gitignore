@@ -1,0 +1,18 @@
+# Public Windows client only. Explicitly allow new directories before publishing.
+/*
+!/.gitignore
+!/.github/
+!/LICENSE
+!/README.md
+!/global.json
+!/SaveDrop.csproj
+!/*.cs
+!/*.xaml
+!/Assets/
+/Assets/*
+!/Assets/SaveDrop.ico
+!/Fonts/
+/Fonts/*
+!/Fonts/MedeoSans-*.ttf
+!/Fonts/OFL.txt
+!/Fonts/SOURCE.txt

@@ -1,0 +1,82 @@
+name: SaveDrop Windows
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      sign:
+        description: Request a manually approved SignPath signature
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Publish portable EXE
+        run: dotnet publish SaveDrop.csproj -c Release -o output -p:IncludeSourceRevisionInInformationalVersion=false
+      - name: Check file metadata
+        shell: pwsh
+        run: |
+          $file = Get-Item output/SaveDrop.exe
+          $version = ([xml](Get-Content SaveDrop.csproj -Raw)).Project.PropertyGroup.Version
+          if ($file.VersionInfo.ProductName -ne 'SaveDrop' -or $file.VersionInfo.ProductVersion -ne $version) {
+            throw 'Unexpected product name or version'
+          }
+          Get-FileHash $file.FullName -Algorithm SHA256 | Format-List
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
+        with:
+          name: SaveDrop-unsigned
+          path: output/SaveDrop.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  sign:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.sign && github.ref == 'refs/heads/main' && github.repository == 'SpellbourneDZ/savedrop'
+    runs-on: windows-2025
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Request signature from SignPath
+        uses: SignPath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ needs.build.outputs.artifact }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 1800
+          output-artifact-directory: signed
+      - name: Verify Authenticode
+        shell: pwsh
+        run: |
+          $signature = Get-AuthenticodeSignature signed/SaveDrop.exe
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'SignPath Foundation') {
+            throw 'Missing or invalid SignPath Foundation signature'
+          }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: SaveDrop-signed
+          path: signed/SaveDrop.exe
+          if-no-files-found: error
+          retention-days: 7
