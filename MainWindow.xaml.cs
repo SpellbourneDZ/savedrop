@@ -28,11 +28,13 @@ public partial class MainWindow : Window
         bool empty = LoadingZip && archive == null;
         Empty.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
         ContentPanel.Visibility = Footer.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
-        ArchiveBar.Visibility = KeepGraphics.Visibility = LoadingZip ? Visibility.Visible : Visibility.Collapsed;
+        if (!preserveSelection) MainScroll.ScrollToTop();
+        ArchiveBar.Visibility = KeepGraphics.Visibility = LoadingZip && !empty ? Visibility.Visible : Visibility.Collapsed;
         CloudButton.Visibility = LoadingZip ? Visibility.Collapsed : Visibility.Visible;
         CodePanel.Visibility = !LoadingZip && savedCode.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        Heading.Text = empty ? "Загрузить настройки" : "Выберите игры";
+        RefreshButton.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
         if (empty) InputCode.FocusInput();
-        ActionButton.Content = LoadingZip ? "Применить настройки" : "Сохранить в ZIP";
 
         var previous = games;
         games = GameSearch.Scan().ToArray();
@@ -73,13 +75,13 @@ public partial class MainWindow : Window
         bool selected = games.Any(g => g.Selected);
         ActionButton.IsEnabled = CloudButton.IsEnabled = selected;
         if (!selected)
-            Notice.Text = games.Any(g => g.Available) ? "Выберите хотя бы одну игру." : "Нет доступных игр. Запустите игру и закройте её.";
+            Notice.Text = games.Any(g => g.Available) ? "Выберите хотя бы одну игру" : "Нет доступных игр. Запустите игру и закройте её";
         else if (!LoadingZip)
-            Notice.Text = "Закройте выбранные игры. Настройки геймпада не переносятся.";
+            Notice.Text = "Закройте игры перед сохранением\nНастройки геймпада останутся на этом ПК";
         else
             Notice.Text = KeepGraphics.IsChecked == true
-                ? "Сохраним исходные файлы. Графика и поле зрения останутся прежними."
-                : "Сохраним исходные файлы и применим графику и поле зрения из копии.";
+                ? "Сохраним исходные файлы. Графика и поле зрения останутся прежними"
+                : "Сохраним исходные файлы и применим графику и поле зрения из копии";
     }
 
     private void Open_Click(object sender, RoutedEventArgs e)
@@ -108,7 +110,7 @@ public partial class MainWindow : Window
     private void CloudSave_Click(object sender, RoutedEventArgs e)
     {
         ShowDialogPanel("Сохранить в облако",
-            "Придумайте код из 8–64 символов или введите прежний. Подойдёт фраза из нескольких слов. Не используйте пароль от другого сервиса.\n\nКто знает код, сможет загрузить и заменить копию.",
+            "Придумайте код из 8–64 символов или введите прежний. Не используйте пароль от другого сервиса.\n\nЛюбой, кто знает код, сможет загрузить и заменить копию",
             "Сохранить", StartUpload);
         UploadCode.Visibility = Visibility.Visible;
         UploadCode.Reset(savedCode);
@@ -324,7 +326,7 @@ public partial class MainWindow : Window
             IOException => Transfer.FileError(ex, "файл"),
             _ => "Не удалось выполнить операцию. Закройте игры и проверьте доступ к файлам."
         };
-        ShowDialogPanel("SaveDrop", message);
+        ShowDialogPanel("Не удалось выполнить действие", message);
     }
 
     private void Selection_Click(object sender, RoutedEventArgs e) => UpdateAction();
