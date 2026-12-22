@@ -12,6 +12,10 @@
 !/Assets/
 /Assets/*
 !/Assets/SaveDrop.ico
+!/Assets/Covers/
+/Assets/Covers/*
+!/Assets/Covers/*.jpg
+!/Assets/Covers/SOURCES.md
 !/Fonts/
 /Fonts/*
 !/Fonts/MedeoSans-*.ttf

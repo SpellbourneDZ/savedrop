@@ -14,6 +14,29 @@
                       UseAeroCaptionButtons="False" CornerRadius="0"/>
     </WindowChrome.WindowChrome>
     <Window.Resources>
+        <DrawingBrush x:Key="LibraryArtwork" Viewbox="0,0,82,120" ViewboxUnits="Absolute">
+            <DrawingBrush.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing Geometry="M0,0 H82 V120 H0 Z">
+                        <GeometryDrawing.Brush>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint=".25,1">
+                                <GradientStop Color="#112047" Offset="0"/>
+                                <GradientStop Color="#406AA0" Offset=".45"/>
+                                <GradientStop Color="#72ECD2" Offset=".73"/>
+                            </LinearGradientBrush>
+                        </GeometryDrawing.Brush>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#D4FFF5">
+                        <GeometryDrawing.Geometry>
+                            <EllipseGeometry Center="52,43" RadiusX="15" RadiusY="15"/>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#435B82" Geometry="M0,44 L24,66 38,57 61,75 82,55 V120 H0 Z"/>
+                    <GeometryDrawing Brush="#223956" Geometry="M0,79 L20,69 52,88 82,71 V120 H0 Z"/>
+                    <GeometryDrawing Brush="#101D36" Geometry="M0,83 L31,98 55,91 82,95 V120 H0 Z"/>
+                </DrawingGroup>
+            </DrawingBrush.Drawing>
+        </DrawingBrush>
         <DataTemplate x:Key="GameCard">
             <CheckBox Margin="7,6" IsChecked="{Binding Selected, Mode=TwoWay}" IsEnabled="{Binding Available}"
                       Click="Selection_Click" AutomationProperties.Name="{Binding Game.Name}"
@@ -27,28 +50,14 @@
                                     <ColumnDefinition Width="82"/>
                                     <ColumnDefinition/>
                                 </Grid.ColumnDefinitions>
-                                <Grid x:Name="Cover">
+                                <Grid x:Name="Cover" RenderOptions.BitmapScalingMode="HighQuality">
+                                    <Border CornerRadius="11,0,0,11" Background="{StaticResource LibraryArtwork}"/>
                                     <Border CornerRadius="11,0,0,11">
-                                        <Border.Style>
-                                            <Style TargetType="Border">
-                                                <Setter Property="Background" Value="#233B59"/>
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding Game.Id}" Value="fortnite">
-                                                        <Setter Property="Background" Value="#2856A3"/>
-                                                    </DataTrigger>
-                                                    <DataTrigger Binding="{Binding Game.Id}" Value="valorant">
-                                                        <Setter Property="Background" Value="#9A3348"/>
-                                                    </DataTrigger>
-                                                    <DataTrigger Binding="{Binding Game.Id}" Value="minecraft">
-                                                        <Setter Property="Background" Value="#217064"/>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Border.Style>
-                                        <TextBlock Text="{Binding Initials}" FontSize="26" FontWeight="Bold" Foreground="#EDFFFFFF"
-                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        <Border.Background>
+                                            <ImageBrush ImageSource="{Binding Game.Poster}" Stretch="UniformToFill"/>
+                                        </Border.Background>
                                     </Border>
-                                    <Border CornerRadius="11,0,0,11" RenderOptions.BitmapScalingMode="HighQuality">
+                                    <Border CornerRadius="11,0,0,11">
                                         <Border.Background>
                                             <ImageBrush ImageSource="{Binding Game.Cover}" Stretch="UniformToFill"/>
                                         </Border.Background>

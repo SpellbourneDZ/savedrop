@@ -11,6 +11,7 @@ record Game(string Id, string Name, string Folder, string Branch, string? Cover,
 {
     public bool Embark => Branch.Length > 0;
     public bool Supported => Files.Length > 0;
+    public string? Poster => Supported ? $"pack://application:,,,/SaveDrop;component/Assets/Covers/{Id}.jpg" : null;
 }
 
 record FileResult(SettingFile Setting, string FullPath, string? Problem, DateTime Modified = default, bool Missing = false)
@@ -32,12 +33,6 @@ record GameResult(Game Game, string Directory, FileResult[] Files)
     public override string ToString() => Game.Name;
     public bool Installed { get; init; }
     public int Count => Files.Count(f => f.Found);
-    public string Initials => Game.Id switch
-    {
-        "fortnite" => "FN", "valorant" => "V", "minecraft" => "MC", "cs2" => "CS",
-        "apex" => "AP", "finals" => "TF", "raiders" => "AR", "pubg" => "PG",
-        "bf6" or "bf2042" => "BF", "poe2" => "PoE", "marvel" => "MR", _ => Game.Name[..1]
-    };
     public FileResult Keys => Files[0];
     public FileResult Options => Files[1];
     public FileResult Graphics => Files[2];
