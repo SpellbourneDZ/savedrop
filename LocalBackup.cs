@@ -60,7 +60,8 @@ record LocalBackup(string Folder, DateTime Created, GameResult[] Games, SavedFil
                 foreach (var file in game.Files)
                 {
                     // Neither an archive nor a manifest can supply destination paths.
-                    string relative = Path.Combine(game.Game.Folder, file.Setting.RelativePath);
+                    if (legacy && !game.Game.Embark) continue;
+                    string relative = game.BackupPath(file);
                     string original = Path.Combine(dir.FullName, relative);
                     string? hash = null;
                     if (hashes != null && !hashes.Remove(relative, out hash)) continue;
@@ -70,15 +71,22 @@ record LocalBackup(string Folder, DateTime Created, GameResult[] Games, SavedFil
                     if (absent)
                     {
                         Transfer.CheckPath(original + ".absent");
-                        EmbarkSave.Check(file == game.Keys && !File.Exists(original) && hash == null &&
+                        EmbarkSave.Check(game.Game.Embark && file == game.Keys && !File.Exists(original) && hash == null &&
                                          new FileInfo(original + ".absent").Length == 0);
                     }
                     else
                     {
                         Transfer.CheckPath(original);
-                        data = Transfer.Read(original);
+                        // Новые игры могут хранить в том же файле сведения о профиле.
+                        // Целый файл нужен только для отката под текущей учётной записью Windows.
+                        data = game.Game.Embark ? Transfer.Read(original) :
+                            ProtectedData.Unprotect(Transfer.Read(original, 2097152 + 4096),
+                                System.Text.Encoding.UTF8.GetBytes(relative), DataProtectionScope.CurrentUser);
+                        EmbarkSave.Check(data.Length is > 0 and <= 2097152);
                         EmbarkSave.Check(legacy || hash == Convert.ToHexString(SHA256.HashData(data)));
-                        if (file == game.Keys) EmbarkSave.ValidateKeys(game.Game, data, local: true);
+                        if (!game.Game.Embark)
+                            new PortableSettings(new GameCopy(game.Game.Id, [], new(), new())).Process(file.Setting, data);
+                        else if (file == game.Keys) EmbarkSave.ValidateKeys(game.Game, data, local: true);
                         else if (file == game.Options) EmbarkSave.OptionsFile(game.Game, data, new(), importing: false);
                         else GraphicsIni.Process(data, new(), importing: false);
                     }

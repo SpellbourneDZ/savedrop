@@ -9,7 +9,7 @@ sealed class TransferException(string message, Exception? inner = null) : IOExce
 
 static class Transfer
 {
-    private record Change(string Path, string RelativePath, byte[]? Original, byte[]? Updated);
+    private record Change(string Path, string RelativePath, byte[]? Original, byte[]? Updated, bool ProtectBackup = false);
 
     public static void RequireClosed(GameResult[] selected)
     {
@@ -33,12 +33,12 @@ static class Transfer
         }
     }
 
-    public static byte[] Read(string path)
+    public static byte[] Read(string path, int limit = 2097152)
     {
         try
         {
             using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-            EmbarkSave.Check(file.Length is > 0 and <= 2097152);
+            EmbarkSave.Check(file.Length > 0 && file.Length <= limit);
             var data = new byte[file.Length];
             file.ReadExactly(data);
             return data;
@@ -73,25 +73,33 @@ static class Transfer
         }
     }
 
-    public static string? Apply(SettingsZip archive, GameResult[] selected, bool keepGraphics, string backupRoot)
+    public static string? Apply(SettingsZip archive, GameResult[] selected, bool keepGraphics, string backupRoot, out int skipped)
     {
+        skipped = 0;
         RequireClosed(selected);
         var changes = new List<Change>();
         foreach (var result in selected)
         {
             Game game = result.Game;
+            if (!game.Supported || result.NeedsChoice || !result.Available)
+                throw new TransferException($"Проверьте выбор игры и профиля для {game.Name}.");
             var copy = archive.Games.Single(c => c.Id == game.Id);
             copy.Validate(game);
+            var settings = new PortableSettings(copy, importing: true, keepGraphics);
             foreach (var file in result.Files)
             {
-                if (keepGraphics && file == result.Graphics) continue;
+                if (game.Embark && keepGraphics && file == result.Graphics) continue;
+                if (!game.Embark && (!file.Found || !copy.Options.Keys.Concat(keepGraphics ? [] : copy.Graphics.Keys)
+                        .Any(k => k.StartsWith(file.Setting.Kind + "/", StringComparison.Ordinal)))) continue;
                 string path = Path.Combine(result.Directory, file.Setting.RelativePath);
                 CheckPath(path);
                 byte[]? original;
                 try { original = Read(path); }
-                catch (FileNotFoundException) when (file == result.Keys) { original = null; }
+                catch (FileNotFoundException) when (game.Embark && file == result.Keys) { original = null; }
                 byte[] updated;
-                if (file == result.Keys)
+                if (!game.Embark)
+                    updated = settings.Process(file.Setting, original!);
+                else if (file == result.Keys)
                 {
                     updated = EmbarkSave.KeyboardAndMouse(game, copy.Bindings, original);
                 }
@@ -101,8 +109,12 @@ static class Transfer
                     updated = GraphicsIni.Process(original!, copy.Graphics, importing: true);
 
                 if (original == null || !original.AsSpan().SequenceEqual(updated))
-                    changes.Add(new(path, Path.Combine(game.Folder, file.Setting.RelativePath), original, updated));
+                    changes.Add(new(path, result.BackupPath(file), original, updated, ProtectBackup: !game.Embark));
             }
+            if (!game.Embark && settings.Imported == 0)
+                throw new TransferException($"В {game.Name} не нашлось совместимых параметров. Проверьте профиль и выбор графики.");
+            if (!game.Embark)
+                skipped += copy.Options.Count + (keepGraphics ? 0 : copy.Graphics.Count) - settings.Imported;
         }
         if (changes.Count == 0) return null;
 
@@ -117,7 +129,9 @@ static class Transfer
             Directory.CreateDirectory(Path.GetDirectoryName(backup)!);
             CheckPath(backup);
             if (change.Original == null) File.WriteAllText(backup + ".absent", "");
-            else File.WriteAllBytes(backup, change.Original);
+            else File.WriteAllBytes(backup, change.ProtectBackup
+                ? ProtectedData.Protect(change.Original, System.Text.Encoding.UTF8.GetBytes(change.RelativePath), DataProtectionScope.CurrentUser)
+                : change.Original);
             hashes.Add(change.RelativePath, change.Original == null ? null : Convert.ToHexString(SHA256.HashData(change.Original)));
         }
         File.WriteAllBytes(Path.Combine(pending, "files.json"), JsonSerializer.SerializeToUtf8Bytes(hashes));

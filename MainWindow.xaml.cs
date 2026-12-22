@@ -37,32 +37,83 @@ public partial class MainWindow : Window
         if (empty) InputCode.FocusInput();
 
         var previous = games;
-        games = GameSearch.Scan().ToArray();
+        var scan = GameSearch.Scan();
         if (LoadingZip)
+            scan = scan.Where(g => archive?.Games.Any(c => c.Id == g.Game.Id) == true)
+                .Select(g => Preview(g, archive!.Games.Single(c => c.Id == g.Game.Id)));
+        else
+            scan = GameLibrary.Discover(scan);
+
+        games = scan.GroupBy(r => r.Game.Id).Select(group =>
         {
-            games = games.Where(g => archive?.Games.Any(c => c.Id == g.Game.Id) == true)
-                         .Select(g => Preview(g, archive!.Games.Single(c => c.Id == g.Game.Id))).ToArray();
-        }
-        if (preserveSelection)
+            var options = group.OrderByDescending(g => g.Available).ThenByDescending(g => g.Modified).ToArray();
+            if (options.Length == 1) return options[0];
+            var choices = options.Select((item, index) => item with { ProfileLabel = $"Профиль {index + 1}" }).ToArray();
+            return options[0] with { Choices = choices };
+        }).OrderByDescending(g => g.Available).ThenByDescending(g => g.Installed).ToArray();
+
+        for (int i = 0; i < games.Length; i++)
         {
-            foreach (var game in games)
-                if (previous.Any(g => g.Game.Id == game.Game.Id && g.Available && !g.Selected))
-                    game.Selected = false;
+            var game = games[i];
+            if (!game.Available) continue;
+            if (preserveSelection)
+            {
+                var old = previous.FirstOrDefault(g => g.Game.Id == game.Game.Id && g.Selected);
+                if (old == null) continue;
+                if (game.NeedsChoice)
+                {
+                    var chosen = game.Choices.FirstOrDefault(p => p.Profile == old.Profile && p.Available);
+                    if (chosen != null) games[i] = chosen with { Selected = true, Choices = game.Choices };
+                }
+                else if (old.Profile == game.Profile) game.Selected = true;
+            }
+            else if (!game.NeedsChoice && games.Length <= 2 && (LoadingZip || game.Game.Embark)) game.Selected = true;
         }
-        Cards.ItemsSource = games;
+
+        if (!preserveSelection || games.Length <= 2) SearchBox.Clear();
+        SearchPanel.Visibility = !empty && games.Length > 2 ? Visibility.Visible : Visibility.Collapsed;
+        FilterGames();
         UpdateAction();
+    }
+
+    private void FilterGames()
+    {
+        string query = SearchBox.Text.Trim();
+        var visible = games.Where(g => g.Game.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            g.Game.Id.Equals(query, StringComparison.OrdinalIgnoreCase)).ToArray();
+        Cards.ItemsSource = visible;
+        NoGames.Visibility = visible.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        NoGames.Text = games.Length == 0
+            ? "Не нашли игр и настроек\nЗапустите игру, закройте её и нажмите «Обновить»"
+            : "По этому запросу игр не найдено";
+    }
+
+    private void Search_Changed(object sender, System.Windows.Controls.TextChangedEventArgs e)
+    {
+        if (!IsInitialized) return;
+        MainScroll.ScrollToTop();
+        FilterGames();
     }
 
     private static GameResult Preview(GameResult local, GameCopy copy)
     {
-        bool available = local.Options.Found;
-        string mouse = copy.Options[local.Game.SensitivityKey];
-        string resolution = $"{copy.Graphics["ResolutionSizeX"]} × {copy.Graphics["ResolutionSizeY"]}";
-        string preview = available
-            ? $"Клавиатура и мышь  ·  Чувствительность {FormatNumber(mouse)}\n" +
-              $"Прицел, звук и интерфейс\nГрафика в копии  ·  {resolution}"
-            : "Запустите игру на этом ПК, затем закройте её и нажмите «Обновить».";
-        return local with { FromArchive = true, Available = available, Selected = available, Preview = preview };
+        bool available = local.Game.Embark ? local.Options.Found : local.Available;
+        string preview;
+        if (!available)
+            preview = "Сначала запустите игру на этом ПК, затем закройте её и обновите список";
+        else if (local.Game.Embark)
+        {
+            string mouse = FormatNumber(copy.Options[local.Game.SensitivityKey]);
+            preview = $"Чувствительность {mouse}\nГрафика в копии · {copy.Graphics["ResolutionSizeX"]} × {copy.Graphics["ResolutionSizeY"]}";
+        }
+        else
+        {
+            var names = copy.Options.Keys.Concat(copy.Graphics.Keys).ToArray();
+            preview = string.Join(" · ", local.Files.Where(f => f.Found &&
+                names.Any(k => k.StartsWith(f.Setting.Kind + "/", StringComparison.Ordinal)))
+                .Select(f => f.Setting.Label).Distinct());
+        }
+        return local with { Available = available, Preview = preview };
     }
 
     private static string FormatNumber(string value) =>
@@ -72,10 +123,13 @@ public partial class MainWindow : Window
     private void UpdateAction()
     {
         ResultPath.Visibility = Visibility.Collapsed;
-        bool selected = games.Any(g => g.Selected);
+        int count = games.Count(g => g.Selected);
+        bool selected = count > 0;
+        int available = games.Count(g => g.Available);
+        SelectionCount.Text = games.Length <= 2 ? "" : count == 0 ? $"Доступно {available}" : $"Выбрано {count} из {available}";
         ActionButton.IsEnabled = CloudButton.IsEnabled = selected;
         if (!selected)
-            Notice.Text = games.Any(g => g.Available) ? "Выберите хотя бы одну игру" : "Нет доступных игр. Запустите игру и закройте её";
+            Notice.Text = games.Any(g => g.Available) ? "Выберите хотя бы одну игру" : "Нет доступных настроек для переноса";
         else if (!LoadingZip)
             Notice.Text = "Закройте игры перед сохранением\nНастройки геймпада останутся на этом ПК";
         else
@@ -207,9 +261,12 @@ public partial class MainWindow : Window
         {
             if (LoadingZip)
             {
-                string? backup = Transfer.Apply(archive!, selected, KeepGraphics.IsChecked == true, LocalBackup.Root);
+                string? backup = Transfer.Apply(archive!, selected, KeepGraphics.IsChecked == true, LocalBackup.Root, out int skipped);
                 Notice.Text = backup == null ? "Настройки уже совпадают. Файлы не изменены."
                                              : "Настройки применены. Исходные файлы сохранены в папке";
+                if (skipped > 0)
+                    Notice.Text = (backup == null ? "Файлы не изменены" : "Совместимые настройки применены") +
+                        $"\nПропущено несовместимых параметров — {skipped}";
                 if (backup != null) ShowResult(backup);
             }
             else
@@ -280,6 +337,9 @@ public partial class MainWindow : Window
     private void Dismiss()
     {
         confirm = null;
+        profileTarget = null;
+        ProfileChoices.ItemsSource = null;
+        ProfileList.Visibility = Visibility.Collapsed;
         UploadCode.Reset();
         UploadCode.Visibility = Visibility.Collapsed;
         Dialog.Visibility = Visibility.Collapsed;
@@ -329,7 +389,42 @@ public partial class MainWindow : Window
         ShowDialogPanel("Не удалось выполнить действие", message);
     }
 
-    private void Selection_Click(object sender, RoutedEventArgs e) => UpdateAction();
+    private void Selection_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.CheckBox { DataContext: GameResult game } box
+            && game.Choices.Length > 1)
+        {
+            if (box.IsChecked != true)
+            {
+                int index = Array.IndexOf(games, game);
+                if (index >= 0)
+                    games[index] = game.Choices[0] with { Choices = game.Choices, ProfileLabel = null, Selected = false };
+                FilterGames();
+                UpdateAction();
+                return;
+            }
+            box.SetCurrentValue(System.Windows.Controls.CheckBox.IsCheckedProperty, false);
+            ShowDialogPanel("Выберите профиль", $"{game.Game.Name} · сверху самые свежие настройки\nНаведите на профиль, чтобы увидеть путь на этом ПК");
+            DismissButton.Content = "Отмена";
+            ProfileChoices.ItemsSource = game.Choices;
+            ProfileList.Visibility = Visibility.Visible;
+            profileTarget = game;
+        }
+        UpdateAction();
+    }
+
+    private GameResult? profileTarget;
+
+    private void ChooseProfile_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: GameResult choice } || profileTarget == null) return;
+        int index = Array.IndexOf(games, profileTarget);
+        if (index >= 0)
+            games[index] = choice with { Choices = profileTarget.Choices, Selected = true };
+        Dismiss();
+        FilterGames();
+        UpdateAction();
+    }
     private void Tab_Checked(object sender, RoutedEventArgs e)
     {
         if (IsInitialized) RefreshResults();

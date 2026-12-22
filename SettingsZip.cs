@@ -9,6 +9,11 @@ record GameCopy(string Id, byte[] Bindings, Dictionary<string, string> Options, 
 {
     public void Validate(Game game)
     {
+        if (!game.Embark)
+        {
+            PortableSettings.Validate(game, this);
+            return;
+        }
         if (Bindings is not { Length: > 0 and <= 524288 } || Options is not { Count: > 0 and <= 1024 }
             || Graphics is not { Count: > 0 and <= 128 })
             throw new InvalidDataException("В архиве отсутствуют настройки.");
@@ -49,13 +54,13 @@ record SettingsZip(int Format, GameCopy[] Games)
             UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
             MaxDepth = 8
         });
-        if (copy is not { Format: 1, Games.Length: > 0 } || copy.Games.Length > GameSearch.Games.Length)
+        if (copy is not { Format: 1 or 2, Games.Length: > 0 } || copy.Games.Length > GameSearch.Games.Length)
             throw new TransferException("Выберите совместимый архив SaveDrop.");
         var ids = new HashSet<string>();
         foreach (var item in copy.Games)
         {
             var game = GameSearch.Games.FirstOrDefault(g => g.Id == item?.Id);
-            if (item == null || game == null || !ids.Add(item.Id))
+            if (item == null || game == null || (copy.Format == 1 && !game.Embark) || !ids.Add(item.Id))
                 throw new InvalidDataException("В архиве неизвестная или повторяющаяся игра.");
             item.Validate(game);
         }
@@ -65,9 +70,24 @@ record SettingsZip(int Format, GameCopy[] Games)
     private static GameCopy ReadGame(GameResult result)
     {
         var game = result.Game;
+        if (!game.Supported || !result.Available || result.NeedsChoice)
+            throw new TransferException($"Проверьте выбор игры и профиля для {game.Name}.");
         var file = result.Keys;
         try
         {
+            if (!game.Embark)
+            {
+                var data = new GameCopy(game.Id, [], new(), new());
+                var settings = new PortableSettings(data);
+                foreach (var source in result.Files.Where(f => f.Found))
+                {
+                    file = source;
+                    Transfer.CheckPath(file.FullPath);
+                    settings.Process(file.Setting, Transfer.Read(file.FullPath));
+                }
+                data.Validate(game);
+                return data;
+            }
             var keys = EmbarkSave.KeyboardAndMouse(game, Transfer.Read(file.FullPath));
             var copy = new GameCopy(game.Id, keys, new(), new());
             file = result.Options;
@@ -93,7 +113,7 @@ record SettingsZip(int Format, GameCopy[] Games)
         using var buffer = new MemoryStream();
         using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
         using (var content = zip.CreateEntry(EntryName).Open())
-            JsonSerializer.Serialize(content, new SettingsZip(1, copies));
+            JsonSerializer.Serialize(content, new SettingsZip(selected.All(g => g.Game.Embark) ? 1 : 2, copies));
         buffer.Position = 0;
         var bytes = buffer.ToArray();
         Open(buffer);
