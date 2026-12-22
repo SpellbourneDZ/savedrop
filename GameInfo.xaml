@@ -1,0 +1,77 @@
+<UserControl x:Class="SaveDrop.GameInfo"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="clr-namespace:SaveDrop" Width="16" Height="16">
+    <Grid>
+        <Button x:Name="Info" AutomationProperties.Name="Доступные настройки"
+                AutomationProperties.HelpText="{Binding Summary}" MouseEnter="Open" MouseLeave="Leave"
+                Click="Info_Click" LostKeyboardFocus="Leave" PreviewKeyDown="KeyPressed">
+            <Button.Style>
+                <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
+                    <Setter Property="Width" Value="16"/>
+                    <Setter Property="Height" Value="16"/>
+                    <Setter Property="local:Motion.Ink" Value="White"/>
+                    <Setter Property="local:Motion.Fade" Value=".5"/>
+                    <Style.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="local:Motion.Fade" Value="1"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter Property="local:Motion.Fade" Value=".71"/>
+                        </Trigger>
+                    </Style.Triggers>
+                </Style>
+            </Button.Style>
+            <local:Icon Kind="info" Width="16" Height="16"/>
+        </Button>
+        <Popup x:Name="Tip" Placement="Bottom" PlacementTarget="{Binding ElementName=Info}"
+               VerticalOffset="4" AllowsTransparency="True" PopupAnimation="Fade">
+            <Border x:Name="Details" Background="{StaticResource HintPanel}" CornerRadius="12" Width="180"
+                    BorderBrush="{StaticResource HintEdge}" BorderThickness="1" Padding="4"
+                    MouseEnter="Open" MouseLeave="Leave" TextElement.FontFamily="{StaticResource Medeo}"
+                    TextElement.FontWeight="Medium" TextElement.FontSize="12" TextElement.Foreground="White">
+                <StackPanel>
+                    <TextBlock Text="Доступные настройки" Height="20" Padding="8,2" Foreground="{StaticResource Muted}"/>
+                    <ItemsControl ItemsSource="{Binding Settings}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Focusable="False" Click="Hide_Click" Height="30" Foreground="White">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="Row" local:Motion.Fill="{StaticResource HintPanel}" Padding="8,0">
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <local:Icon Kind="{Binding Icon}" Width="18" Height="18"/>
+                                                    <TextBlock Margin="8,0,0,0" Text="{Binding Label}" VerticalAlignment="Center" FontSize="12"/>
+                                                </StackPanel>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Row" Property="local:Motion.Fill" Value="#3D4450"/>
+                                                </Trigger>
+                                                <Trigger Property="IsPressed" Value="True">
+                                                    <Setter TargetName="Row" Property="local:Motion.Fill" Value="#292F39"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding Preview}" TextWrapping="Wrap" Foreground="{StaticResource Secondary}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Margin" Value="8,4,8,6"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Preview}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+        </Popup>
+    </Grid>
+</UserControl>

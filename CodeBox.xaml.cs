@@ -50,7 +50,7 @@ public partial class CodeBox : UserControl
         HiddenCode.Password = show ? "" : value;
         VisibleCode.Text = show ? value : "";
         VisibleCode.CaretIndex = VisibleCode.Text.Length;
-        Reveal.Content = show ? "\uED1A" : "\uE7B3";
+        EyeIcon.Kind = show ? "eye-off" : "eye";
         Reveal.ToolTip = show ? "Скрыть код" : "Показать код";
         AutomationProperties.SetName(Reveal, (string)Reveal.ToolTip);
         Hint.Visibility = value.Length == 0 ? Visibility.Visible : Visibility.Hidden;

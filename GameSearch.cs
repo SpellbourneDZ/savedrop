@@ -11,7 +11,14 @@ record Game(string Id, string Name, string Folder, string Branch, string? Cover,
 {
     public bool Embark => Branch.Length > 0;
     public bool Supported => Files.Length > 0;
-    public string? Poster => Supported ? $"pack://application:,,,/SaveDrop;component/Assets/Covers/{Id}.jpg" : null;
+    public string? Poster
+    {
+        get
+        {
+            string? art = Supported ? Id : Name.Equals("007 First Light", StringComparison.OrdinalIgnoreCase) ? "007-first-light" : null;
+            return art == null ? Cover : $"pack://application:,,,/SaveDrop;component/Assets/Covers/{art}.jpg";
+        }
+    }
 }
 
 record FileResult(SettingFile Setting, string FullPath, string? Problem, DateTime Modified = default, bool Missing = false)
@@ -20,7 +27,7 @@ record FileResult(SettingFile Setting, string FullPath, string? Problem, DateTim
     public bool CanCreateKeys => Missing && Setting.Kind == "csKeys";
 }
 
-record GameResult(Game Game, string Directory, FileResult[] Files)
+partial record GameResult(Game Game, string Directory, FileResult[] Files)
 {
     public bool Selected { get; set; }
     public bool Available { get; init; }
@@ -77,15 +84,12 @@ static class GameSearch
               [new("Клавиши и мышь", @"local\settings.cfg", "apex"),
                new("Прицел, звук и интерфейс", @"profile\profile.cfg", "apexProfile"),
                new("Графика", @"local\videoconfig.txt", "apexVideo")]),
-        Entry("fortnite", "Fortnite", @"FortniteGame\Saved", "", ["FortniteClient", "FortniteLauncher"],
-              [new("Звук, интерфейс и графика", @"Config\WindowsClient\GameUserSettings.ini", "fort"),
-               new("Клавиши, мышь и чувствительность", @"ClientSettings.Sav", "fortMouse")]),
-        Entry("pubg", "PUBG: BATTLEGROUNDS", @"TslGame\Saved\Config\WindowsNoEditor", "578080", ["TslGame"],
-              [new("Клавиши, мышь, прицел, звук и графика", "GameUserSettings.ini", "pubg")]),
         Entry("valorant", "VALORANT", @"VALORANT\Saved\Config", "", ["VALORANT", "VALORANT-Win64-Shipping"],
               [new("Чувствительность, прицел, карта и звук", @"Windows\RiotUserSettings.ini", "riot"),
                new("Клавиши и мышь", @"WindowsClient\BackupKeybinds.json", "riotKeys"),
                new("Графика", @"WindowsClient\GameUserSettings.ini", "valorantVideo")]),
+        Entry("pubg", "PUBG: BATTLEGROUNDS", @"TslGame\Saved\Config\WindowsNoEditor", "578080", ["TslGame"],
+              [new("Клавиши, мышь, прицел, звук и графика", "GameUserSettings.ini", "pubg")]),
         Entry("cs2", "Counter-Strike 2", "userdata", "730", ["cs2"],
               [new("Чувствительность и прицел", "cs2_user_convars_0_slot0.vcfg", "csUser"),
                new("Клавиши и мышь", "cs2_user_keys_0_slot0.vcfg", "csKeys"),
@@ -102,7 +106,10 @@ static class GameSearch
         Entry("minecraft", "Minecraft: Java Edition", ".minecraft", "", ["javaw", "java"],
               [new("Клавиши, мышь, звук и графика", "options.txt", "mc")]),
         Entry("marvel", "Marvel Rivals", @"Marvel\Saved\Config\Windows", "2767030", ["Marvel", "MarvelRivals"],
-              [new("Качество звука и графика", "GameUserSettings.ini", "marvel")])
+              [new("Качество звука и графика", "GameUserSettings.ini", "marvel")]),
+        Entry("fortnite", "Fortnite", @"FortniteGame\Saved", "", ["FortniteClient", "FortniteLauncher"],
+              [new("Звук, интерфейс и графика", @"Config\WindowsClient\GameUserSettings.ini", "fort"),
+               new("Клавиши, мышь и чувствительность", @"ClientSettings.Sav", "fortMouse")])
     ];
 
     private static string Root(Game game) => game.Id switch

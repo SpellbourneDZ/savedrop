@@ -4,6 +4,8 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Controls;
+using System.Windows.Media;
 
 namespace SaveDrop;
 
@@ -28,13 +30,18 @@ public partial class MainWindow : Window
         bool empty = LoadingZip && archive == null;
         Empty.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
         ContentPanel.Visibility = Footer.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
+        RestoreButton.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+        ApplyButton.Visibility = LoadingZip ? Visibility.Visible : Visibility.Collapsed;
+        ActionButton.Visibility = LoadingZip ? Visibility.Collapsed : Visibility.Visible;
         if (!preserveSelection) MainScroll.ScrollToTop();
         ArchiveBar.Visibility = KeepGraphics.Visibility = LoadingZip && !empty ? Visibility.Visible : Visibility.Collapsed;
         CloudButton.Visibility = LoadingZip ? Visibility.Collapsed : Visibility.Visible;
         CodePanel.Visibility = !LoadingZip && savedCode.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        Heading.Text = empty ? "Загрузить настройки" : "Выберите игры";
-        RefreshButton.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
-        if (empty) InputCode.FocusInput();
+        if (empty)
+        {
+            InputCode.Reset();
+            return;
+        }
 
         var previous = games;
         var scan = GameSearch.Scan();
@@ -67,11 +74,13 @@ public partial class MainWindow : Window
                 }
                 else if (old.Profile == game.Profile) game.Selected = true;
             }
-            else if (!game.NeedsChoice && games.Length <= 2 && (LoadingZip || game.Game.Embark)) game.Selected = true;
+            else if (!game.NeedsChoice && LoadingZip && games.Length <= 2) game.Selected = true;
         }
 
-        if (!preserveSelection || games.Length <= 2) SearchBox.Clear();
-        SearchPanel.Visibility = !empty && games.Length > 2 ? Visibility.Visible : Visibility.Collapsed;
+        if (!preserveSelection) SearchBox.Clear();
+        var noun = GameResult.Plural(games.Length, "игра", "игры", "игр");
+        Heading.Text = LoadingZip ? $"В копии {games.Length} {noun}"
+            : $"{(noun == "игра" ? "Доступна" : "Доступно")} {games.Length} {noun}";
         FilterGames();
         UpdateAction();
     }
@@ -88,6 +97,8 @@ public partial class MainWindow : Window
             : "По этому запросу игр не найдено";
     }
 
+    private void Search_Click(object sender, RoutedEventArgs e) => SearchBox.Focus();
+
     private void Search_Changed(object sender, System.Windows.Controls.TextChangedEventArgs e)
     {
         if (!IsInitialized) return;
@@ -98,6 +109,7 @@ public partial class MainWindow : Window
     private static GameResult Preview(GameResult local, GameCopy copy)
     {
         bool available = local.Game.Embark ? local.Options.Found : local.Available;
+        HashSet<string>? kinds = null;
         string preview;
         if (!available)
             preview = "Сначала запустите игру на этом ПК, затем закройте её и обновите список";
@@ -109,6 +121,10 @@ public partial class MainWindow : Window
         else
         {
             var names = copy.Options.Keys.Concat(copy.Graphics.Keys).ToArray();
+            kinds = local.Files.Where(f => f.Found || f.CanCreateKeys)
+                .Select(f => f.Setting.Kind)
+                .Where(kind => names.Any(key => key.StartsWith(kind + "/", StringComparison.Ordinal)))
+                .ToHashSet();
             string Category(FileResult file) => file.Setting.Kind switch
             {
                 "fortMouse" when !names.Any(k => k.StartsWith("fortMouse/key/", StringComparison.Ordinal)) => "Чувствительность мыши",
@@ -116,8 +132,7 @@ public partial class MainWindow : Window
                     copy.Options.GetValueOrDefault("csKeys/layout") == "full" ? "Стандартная раскладка" : "Без назначений",
                 _ => file.Setting.Label
             };
-            preview = string.Join("\u00a0· ", local.Files.Where(f => (f.Found || f.CanCreateKeys) &&
-                names.Any(k => k.StartsWith(f.Setting.Kind + "/", StringComparison.Ordinal)))
+            preview = string.Join("\u00a0· ", local.Files.Where(f => kinds.Contains(f.Setting.Kind))
                 .Select(Category).Distinct());
             if (copy.Id == "pubg")
             {
@@ -126,7 +141,7 @@ public partial class MainWindow : Window
                     : "\nБез чувствительности отдельных прицелов";
             }
         }
-        return local with { Available = available, Preview = preview };
+        return local with { Available = available, Preview = preview, ArchiveKinds = kinds };
     }
 
     private static string FormatNumber(string value) =>
@@ -137,18 +152,29 @@ public partial class MainWindow : Window
     {
         ResultPath.Visibility = Visibility.Collapsed;
         int count = games.Count(g => g.Selected);
-        bool selected = count > 0;
-        int available = games.Count(g => g.Available);
-        SelectionCount.Text = games.Length <= 2 ? "" : count == 0 ? $"Доступно {available}" : $"Выбрано {count} из {available}";
-        ActionButton.IsEnabled = CloudButton.IsEnabled = selected;
-        if (!selected)
-            Notice.Text = games.Any(g => g.Available) ? "Выберите хотя бы одну игру" : "Нет доступных настроек для переноса";
+        Notice.Foreground = (Brush)FindResource("Muted");
+        ApplyButton.IsEnabled = count > 0;
+        if (count == 0)
+            Notice.Text = games.Any(g => g.Available)
+                ? LoadingZip ? "Выберите игры для загрузки настроек" : "Выберите игры для сохранения настроек"
+                : "Нет доступных настроек для переноса";
         else if (!LoadingZip)
-            Notice.Text = "Закройте игры перед сохранением\nНастройки геймпада останутся на этом ПК";
+        {
+            string noun = GameResult.Plural(count, "игра", "игры", "игр");
+            Notice.Text = $"{(noun == "игра" ? "Выбрана" : "Выбрано")} {count} {noun}";
+        }
         else
             Notice.Text = KeepGraphics.IsChecked == true
                 ? "Сохраним исходные файлы. Графика и поле зрения останутся прежними"
                 : "Сохраним исходные файлы и применим графику и поле зрения из копии";
+    }
+
+    private bool HasSelection()
+    {
+        if (games.Any(g => g.Selected && g.Available)) return true;
+        Notice.Foreground = (Brush)FindResource("Error");
+        Notice.Text = games.Any(g => g.Available) ? "Сначала выберите хотя бы одну игру" : "Нет доступных настроек для переноса";
+        return false;
     }
 
     private void Open_Click(object sender, RoutedEventArgs e)
@@ -176,6 +202,7 @@ public partial class MainWindow : Window
 
     private void CloudSave_Click(object sender, RoutedEventArgs e)
     {
+        if (!HasSelection()) return;
         ShowDialogPanel("Сохранить в облако",
             "Придумайте код из 8–64 символов или введите прежний. Не используйте пароль от другого сервиса.\n\nЛюбой, кто знает код, сможет загрузить и заменить копию",
             "Сохранить", StartUpload);
@@ -268,6 +295,7 @@ public partial class MainWindow : Window
 
     private void Action_Click(object sender, RoutedEventArgs e)
     {
+        if (!HasSelection()) return;
         var selected = games.Where(g => g.Selected).ToArray();
         UpdateAction();
         TryOperation(() =>
@@ -404,7 +432,7 @@ public partial class MainWindow : Window
 
     private void Selection_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is System.Windows.Controls.CheckBox { DataContext: GameResult game } box
+        if (sender is CheckBox { DataContext: GameResult game } box
             && game.Choices.Length > 1)
         {
             if (box.IsChecked != true)
