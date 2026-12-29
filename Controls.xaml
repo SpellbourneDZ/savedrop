@@ -100,15 +100,35 @@
             </Setter.Value>
         </Setter>
     </Style>
-    <Style x:Key="KeyboardFocus" TargetType="Control">
+    <Style x:Key="FocusRing" TargetType="Border">
+        <Setter Property="IsHitTestVisible" Value="False"/>
+        <Setter Property="BorderBrush" Value="{StaticResource Accent}"/>
+        <Setter Property="BorderThickness" Value="1.5"/>
+        <Setter Property="Margin" Value="-3"/>
+        <Setter Property="CornerRadius" Value="12"/>
+        <Style.Triggers>
+            <Trigger Property="local:MainWindow.KeyboardMode" Value="False">
+                <Setter Property="Visibility" Value="Collapsed"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="{x:Static SystemParameters.FocusVisualStyleKey}" TargetType="Control">
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Control">
-                    <Border BorderBrush="{StaticResource Accent}" BorderThickness="1.5"
-                            Margin="-3" CornerRadius="12" IsHitTestVisible="False"/>
+                    <Border Style="{StaticResource FocusRing}"/>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+    <!-- A click followed by Space changes the input mode without moving focus.
+         WPF creates its native focus adorner only when focus moves. -->
+    <Style x:Key="ButtonFocus" TargetType="Border" BasedOn="{StaticResource FocusRing}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsKeyboardFocused, RelativeSource={RelativeSource TemplatedParent}}" Value="False">
+                <Setter Property="Visibility" Value="Collapsed"/>
+            </DataTrigger>
+        </Style.Triggers>
     </Style>
 
 
@@ -122,12 +142,13 @@
             <Trigger Property="IsMouseOver" Value="True">
                 <Setter Property="local:Motion.Edge" Value="#737E91"/>
             </Trigger>
-            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+            <MultiTrigger>
+                <MultiTrigger.Conditions>
+                    <Condition Property="IsKeyboardFocusWithin" Value="True"/>
+                    <Condition Property="local:MainWindow.KeyboardMode" Value="True"/>
+                </MultiTrigger.Conditions>
                 <Setter Property="local:Motion.Edge" Value="#737E91"/>
-            </Trigger>
-            <Trigger Property="IsMouseCaptureWithin" Value="True">
-                <Setter Property="local:Motion.Edge" Value="#CCCCFF57"/>
-            </Trigger>
+            </MultiTrigger>
         </Style.Triggers>
     </Style>
     <ControlTemplate x:Key="Editor" TargetType="Control">
@@ -140,20 +161,23 @@
     <Style x:Key="BaseButton" TargetType="Button">
         <Setter Property="FontSize" Value="14"/>
         <Setter Property="FontWeight" Value="Medium"/>
-        <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocus}"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Height" Value="42"/>
         <Setter Property="Padding" Value="20,0"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border Background="{TemplateBinding Background}" CornerRadius="12" Padding="{TemplateBinding Padding}">
-                        <StackPanel x:Name="ButtonContent" HorizontalAlignment="Left" VerticalAlignment="Center" Orientation="Horizontal">
-                            <local:Icon x:Name="Glyph" Kind="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
-                                        Width="18" Height="18" Margin="0,0,8,0"/>
-                            <ContentPresenter VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Border>
+                    <Grid>
+                        <Border Background="{TemplateBinding Background}" CornerRadius="12" Padding="{TemplateBinding Padding}">
+                            <StackPanel x:Name="ButtonContent" HorizontalAlignment="Left" VerticalAlignment="Center" Orientation="Horizontal">
+                                <local:Icon x:Name="Glyph" Kind="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
+                                            Width="18" Height="18" Margin="0,0,8,0"/>
+                                <ContentPresenter VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource ButtonFocus}"/>
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="Tag" Value="{x:Null}">
                             <Setter TargetName="Glyph" Property="Visibility" Value="Collapsed"/>
@@ -202,9 +226,12 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border Background="{TemplateBinding Background}" CornerRadius="12">
-                        <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                    </Border>
+                    <Grid>
+                        <Border Background="{TemplateBinding Background}" CornerRadius="12">
+                            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                        </Border>
+                        <Border Style="{StaticResource ButtonFocus}"/>
+                    </Grid>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -253,19 +280,22 @@
 
     <Style TargetType="RadioButton">
         <Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocus}"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Height" Value="36"/>
         <Setter Property="local:Motion.Fill" Value="#002A303B"/>
         <Setter Property="local:Motion.Ink" Value="{StaticResource Secondary}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Border Background="{TemplateBinding Background}" CornerRadius="12">
-                        <StackPanel HorizontalAlignment="Left" Margin="16,0,0,0" VerticalAlignment="Center" Orientation="Horizontal">
-                            <local:Icon Width="18" Height="18" Kind="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"/>
-                            <ContentPresenter VerticalAlignment="Center" Margin="4,0,0,0"/>
-                        </StackPanel>
-                    </Border>
+                    <Grid>
+                        <Border Background="{TemplateBinding Background}" CornerRadius="12">
+                            <StackPanel HorizontalAlignment="Left" Margin="16,0,0,0" VerticalAlignment="Center" Orientation="Horizontal">
+                                <local:Icon Width="18" Height="18" Kind="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"/>
+                                <ContentPresenter VerticalAlignment="Center" Margin="4,0,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource ButtonFocus}"/>
+                    </Grid>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -297,21 +327,24 @@
         </Style.Triggers>
     </Style>
     <Style TargetType="CheckBox">
-        <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocus}"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Foreground" Value="{StaticResource Ink}"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="CheckBox">
-                    <StackPanel Orientation="Horizontal" Background="Transparent">
-                        <Border x:Name="Box" Width="20" Height="20" CornerRadius="4" Margin="0,0,10,0"
-                                local:Motion.Fill="{StaticResource Surface}" local:Motion.Edge="{StaticResource Muted}" BorderThickness="1.4">
-                            <Path x:Name="Tick" Data="M0,4 L3.5,7.5 10,0" Stroke="{StaticResource OnAccent}" StrokeThickness="2"
-                                  HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Hidden"
-                                  StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                        </Border>
-                        <ContentPresenter VerticalAlignment="Center"/>
-                    </StackPanel>
+                    <Grid>
+                        <StackPanel Orientation="Horizontal" Background="Transparent">
+                            <Border x:Name="Box" Width="20" Height="20" CornerRadius="4" Margin="0,0,10,0"
+                                    local:Motion.Fill="{StaticResource Surface}" local:Motion.Edge="{StaticResource Muted}" BorderThickness="1.4">
+                                <Path x:Name="Tick" Data="M0,4 L3.5,7.5 10,0" Stroke="{StaticResource OnAccent}" StrokeThickness="2"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Hidden"
+                                      StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                            </Border>
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <Border Style="{StaticResource ButtonFocus}"/>
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Box" Property="local:Motion.Fill" Value="{StaticResource Accent}"/>

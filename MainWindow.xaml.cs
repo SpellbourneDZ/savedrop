@@ -11,6 +11,13 @@ namespace SaveDrop;
 
 public partial class MainWindow : Window
 {
+    // Keep keyboard focus for editing and Tab order even when the pointer hides its outline.
+    public static readonly DependencyProperty KeyboardModeProperty = DependencyProperty.RegisterAttached(
+        "KeyboardMode", typeof(bool), typeof(MainWindow),
+        new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.Inherits));
+
+    public static bool GetKeyboardMode(DependencyObject element) => (bool)element.GetValue(KeyboardModeProperty);
+
     private SettingsZip? archive;
     private Action? confirm;
     private string savedCode = "";
@@ -393,8 +400,19 @@ public partial class MainWindow : Window
     private void Confirm_Click(object sender, RoutedEventArgs e) => confirm?.Invoke();
     private void Dismiss_Click(object sender, RoutedEventArgs e) => Dismiss();
 
+    protected override void OnPreviewMouseDown(MouseButtonEventArgs e)
+    {
+        SetValue(KeyboardModeProperty, false);
+        base.OnPreviewMouseDown(e);
+    }
+
     private void Window_KeyDown(object sender, KeyEventArgs e)
     {
+        if (e.Key is Key.Tab or Key.Enter or Key.Escape ||
+            (e.OriginalSource is not (TextBox or PasswordBox) &&
+             e.Key is Key.Space or Key.Left or Key.Right or Key.Up or Key.Down or Key.Home or Key.End or Key.PageUp or Key.PageDown))
+            SetValue(KeyboardModeProperty, true);
+
         if (e.Key != Key.Escape || !Dialog.IsVisible) return;
         Dismiss();
         e.Handled = true;

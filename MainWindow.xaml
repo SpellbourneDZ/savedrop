@@ -79,6 +79,7 @@
                             <TextBlock Text="{Binding Title}" x:Name="Title" FontWeight="SemiBold" Margin="0,226,0,0"
                                        TextTrimming="CharacterEllipsis" local:Motion.Ink="White" LineHeight="16"
                                        LineStackingStrategy="BlockLineHeight"/>
+                            <Border Style="{StaticResource ButtonFocus}"/>
                         </Grid>
                         <ControlTemplate.Triggers>
                             <DataTrigger Binding="{Binding Installed}" Value="True">
